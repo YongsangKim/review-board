@@ -77,6 +77,8 @@ textarea{min-height:70px;resize:vertical}
 .top{display:flex;justify-content:space-between;align-items:center}
 .top button{border:0;background:none;color:var(--sub);font:inherit;font-size:13px;cursor:pointer;padding:6px 0}
 .conti-img{display:block;width:100%;border-radius:12px;margin-bottom:10px;background:var(--line)}
+.addbox{border:2px dashed var(--line);border-radius:18px;padding:14px;margin-bottom:12px}.addbox h3{margin:0 0 4px;font:400 18px Jua,sans-serif}
+.addbox input{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:8px}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 </style></head><body>
 <div class="wrap">
@@ -100,10 +102,10 @@ textarea{min-height:70px;resize:vertical}
 {
 const SB_URL='https://fzbmzennyfttttnfwzuv.supabase.co',SB_KEY='sb_publishable_5HzB2N1DflTxUl2Al5GmvA_w22FnvHu';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'rv_sess'}});
-const ST={wait:['촬영대기','s-wait',0],up:['올렸음','s-up',1],check:['확인대기','s-check',2],fix:['수정요청','s-check',2],make:['생성중','s-make',3],done:['완성','s-done',4],end:['업로드완료','s-end',5],hold:['보류','s-wait',0]};
-const NEXT={wait:'촬영하고 드라이브에 올리기',up:'콘티 만드는 중(Claude)',check:'콘티 보고 생성 누르기',fix:'고친 콘티 만드는 중(Claude)',make:'영상 만드는 중(Claude)',done:'영상 받아 올리기',end:'끝',hold:'보류'};
+const ST={new:['준비중','s-up',0],wait:['촬영대기','s-wait',0],up:['올렸음','s-up',1],check:['확인대기','s-check',2],fix:['수정요청','s-check',2],make:['생성중','s-make',3],done:['완성','s-done',4],end:['업로드완료','s-end',5],hold:['보류','s-wait',0]};
+const NEXT={new:'Claude 가 촬영 목록 만드는 중',wait:'촬영하고 드라이브에 올리기',up:'콘티 만드는 중(Claude)',check:'콘티 보고 생성 누르기',fix:'고친 콘티 만드는 중(Claude)',make:'영상 만드는 중(Claude)',done:'영상 받아 올리기',end:'끝',hold:'보류'};
 const STEPS=['촬영','확인','완성','올리기'];
-const stepOf=s=>({wait:0,up:0,hold:0,check:1,fix:1,make:1,done:2,end:3})[s]??0;
+const stepOf=s=>({new:0,wait:0,up:0,hold:0,check:1,fix:1,make:1,done:2,end:3})[s]??0;
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const arr=a=>Array.isArray(a)?a:[];
@@ -133,9 +135,11 @@ function home(){
  const mon=new Date().toISOString().slice(0,7);
  $('hd').innerHTML=`<div class="top"><span class="badge">우리 둘만 보는 진행 보드</span><span><button id="reload">새로고침</button> · <button id="logout">로그아웃</button></span></div><h1><span>체험단 보드</span></h1>
   <div class="grid"><div><small>진행 중</small><b>${active.length}개</b></div><div><small>가까운 마감</small><b>${active.length?md(active.filter(c=>c.due)[0]?.due):'-'}</b></div><div><small>업로드 완료</small><b>${list.filter(c=>c.status==='end').length}개</b></div></div>`;
- $('view').innerHTML=list.length?list.map(c=>`<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${st(c)[2]*20}"><b>${st(c)[2]}/5</b></span><span>
+ const add=`<form class="addbox" id="addForm"><h3>새 캠페인 주소 넣기</h3><p class="hint" style="margin:0">선정된 체험단 주소를 붙여 넣으면 Claude 가 촬영 목록을 만들어 카드를 채워요.</p>
+  <input type="url" id="addUrl" placeholder="https://… 캠페인 주소" required><input type="text" id="addName" placeholder="제품 이름 (몰라도 괜찮아요)"><button class="btn sec" id="addBtn" type="submit">카드 만들기</button></form>`;
+ $('view').innerHTML=add+(list.length?list.map(c=>`<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${st(c)[2]*20}"><b>${st(c)[2]}/5</b></span><span>
   <div class="tags">${stTag(c)}<span class="tag dday">${dday(c.due)}</span><span class="tag">${esc(c.platform)}</span></div>
-  <div class="t">${esc(c.name)}</div><div class="d">다음 할 일 · ${esc(c.next_text||NEXT[c.status]||'')}</div></span></button>`).join(''):`<div class="card done-box"><b>아직 캠페인이 없어요</b><p class="hint">Claude 에게 캠페인 주소를 주면 여기에 카드가 생겨요.</p></div>`;
+  <div class="t">${esc(c.name)}</div><div class="d">다음 할 일 · ${esc(c.next_text||NEXT[c.status]||'')}</div></span></button>`).join(''):`<div class="card done-box"><b>아직 캠페인이 없어요</b><p class="hint">위에 캠페인 주소를 넣으면 카드가 생겨요.</p></div>`);
 }
 function open(id){cur=list.find(c=>c.id===id);view=stepOf(cur.status);draw();scrollTo(0,0)}
 function draw(){
@@ -146,6 +150,7 @@ function draw(){
  $('view').innerHTML=tabs+[shoot,check,done,upload][view](c);
 }
 function shoot(c){
+ if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p>${c.url?`<a class="btn line" href="${esc(c.url)}" target="_blank" rel="noopener">캠페인 페이지 보기</a>`:''}<button class="btn line" id="delBtn">이 카드 지우기</button></div>`;
  const shots=arr(c.shots),got=arr(c.got),n=got.filter(Boolean).length,locked=c.status!=='wait';
  return `${c.warn?`<div class="tip"><b>꼭 지킬 것</b> ${esc(c.warn)}</div>`:''}
  <div class="card"><h3>촬영 목록 · 컷마다 5~10초, 세로, 필터 없이</h3>
@@ -165,7 +170,7 @@ function contiBlock(c){
  ${arr(c.checks).length?`<div class="chk">${arr(c.checks).map(x=>`<div class="${x[1]?'':'bad'}">${x[1]?'○':'★'} ${esc(x[0])}</div>`).join('')}</div>`:''}`;
 }
 function check(c){
- if(['wait','up','hold'].includes(c.status))return `<div class="card done-box"><b>${c.status==='up'?'콘티 만드는 중':'아직 촬영 전이에요'}</b><p class="hint">${c.status==='up'?'Claude 가 컷을 고르고 자막을 넣고 있어요.':'1단계에서 올리고 「올렸어요」를 누르면 여기에 콘티가 와요.'}</p></div>`;
+ if(['new','wait','up','hold'].includes(c.status))return `<div class="card done-box"><b>${c.status==='up'?'콘티 만드는 중':'아직 촬영 전이에요'}</b><p class="hint">${c.status==='up'?'Claude 가 컷을 고르고 자막을 넣고 있어요.':'1단계에서 올리고 「올렸어요」를 누르면 여기에 콘티가 와요.'}</p></div>`;
  return `<div class="card"><h3>콘티</h3>${contiBlock(c)}
  ${c.fix_req?`<div class="fixnote"><b>보낸 수정 요청</b><br>${esc(c.fix_req)}</div>`:''}</div>
  ${c.status==='check'?`<div class="card"><button class="btn" id="mkBtn">생성해 주세요</button>
@@ -204,6 +209,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='feelBtn'){await save({feel:$('feel').value},'느낀 점을 저장했어요')}
  if(b.id==='mkBtn'){b.disabled=true;await save({status:'make',next_text:''},'생성을 요청했어요');draw()}
  if(b.id==='fixBtn'){const t=$('fix').value.trim();if(!t)return toast('고칠 내용을 적어 주세요');b.disabled=true;await save({status:'fix',fix_req:t,next_text:''},'수정 요청을 보냈어요');draw()}
+ if(b.id==='delBtn'){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='한 번 더 누르면 지워요';return}const {error}=await sb.from('rv_campaigns').delete().eq('id',cur.id);if(error)return toast('지우지 못했어요 · '+error.message);toast('지웠어요');cur=null;return load()}
  if(b.id==='copyBtn')navigator.clipboard.writeText(cur.caption).then(()=>toast('복사했어요'),()=>toast('복사가 막혔어요 · 글을 길게 눌러 복사하세요'));
  if(b.id==='endBtn'){b.disabled=true;await save({posted_url:$('url').value.trim(),status:'end',next_text:''},'수고했어요!');view=3;draw()}
 });
@@ -213,6 +219,17 @@ document.addEventListener('change',async e=>{
  if(u!==undefined){const a=arr(cur.up_got).slice();a[u]=e.target.checked;await save({up_got:a});draw()}
 });
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me)load()});
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='addForm')return;e.preventDefault();
+ const url=$('addUrl').value.trim(),name=$('addName').value.trim();
+ if(list.some(c=>c.url&&c.url.replace(/[?#].*$/,'')===url.replace(/[?#].*$/,'')))return toast('이미 있는 캠페인이에요');
+ $('addBtn').disabled=true;
+ const d=new Date(),id='new-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,6);
+ const {error}=await sb.from('rv_campaigns').insert({id,url,name:name||'새 캠페인',status:'new'});
+ $('addBtn').disabled=false;
+ if(error)return toast('만들지 못했어요 · '+error.message);
+ toast('카드를 만들었어요 · Claude 에게 「보드 확인해 줘」');load();
+});
 $('login').addEventListener('submit',async e=>{
  e.preventDefault();$('lgErr').textContent='';$('lgBtn').disabled=true;
  const {error}=await sb.auth.signInWithPassword({email:$('lgEmail').value.trim(),password:$('lgPw').value});
