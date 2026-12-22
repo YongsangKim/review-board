@@ -120,7 +120,7 @@ const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()
 const dday=s=>{if(!s)return '마감 없음';const [y,m,d]=s.split('-').map(Number);const n=Math.round((new Date(y,m-1,d)-today())/864e5);return n>0?'D-'+n:n===0?'D-day':'마감 지남'};
 const md=s=>{if(!s)return '-';const [,m,d]=s.split('-');return +m+'/'+ +d};
 const work=(c,m)=>works[c.id+'|'+m]||{status:'wait'};
-const laneLabel=(c,m)=>LS[work(c,m).status]||(c.status==='up'?'작업 중':'작업 전');
+const laneLabel=(c,m)=>LS[work(c,m).status]||(c.status==='up'&&m==='claude'?'작업 중':'작업 전');
 function overall(c){
  if(['new','end','hold'].includes(c.status))return c.status;
  const s=Object.keys(MK).map(m=>work(c,m).status);
@@ -158,7 +158,7 @@ async function save(patch,msg){
 function home(){
  cur=null;
  const active=list.filter(c=>!['end','hold'].includes(c.status));
- const both=c=>Object.keys(MK).some(m=>work(c,m).status!=='wait')?Object.keys(MK).map(m=>MK[m]+' '+laneLabel(c,m)).join(' · '):'';
+ const both=c=>['new','end','hold'].includes(c.status)?'':Object.keys(MK).map(m=>MK[m]+' '+laneLabel(c,m)).join(' · ');
  const mon=new Date().toISOString().slice(0,7);
  $('hd').innerHTML=`<div class="top"><span class="badge">우리 둘만 보는 진행 보드</span><span><button id="reload">새로고침</button> · <button id="logout">로그아웃</button></span></div><h1><span>체험단 보드</span></h1>
   <div class="grid"><div><small>진행 중</small><b>${active.length}개</b></div><div><small>가까운 마감</small><b>${active.length?md(active.filter(c=>c.due)[0]?.due):'-'}</b></div><div><small>업로드 완료</small><b>${list.filter(c=>c.status==='end').length}개</b></div></div>`;
@@ -174,7 +174,7 @@ function draw(){
  $('hd').innerHTML=`<div class="top"><button class="back" id="back">← 목록</button><button id="reload">새로고침</button></div><span class="badge">${esc(c.site)}</span><h1><span>${esc(c.name)}</span></h1><div class="who">${esc(c.brand)} · ${esc(c.platform)} · ${esc(c.length_text)}</div>
   <div class="grid"><div><small>상태</small><b>${st(c)[0]}</b></div><div><small>마감</small><b>${md(c.due)} · ${dday(c.due)}</b></div><div><small>촬영</small><b>${got.filter(Boolean).length}/${shots.length}컷</b></div></div>`;
  const tabs=`<div class="steps" role="tablist">${STEPS.map((n,i)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${i<s?'past':i===s?'cur':''}"><small>${i<s?'✓':i+1}</small><b>${n}</b></button>`).join('')}</div>`;
- const who=view===1||view===2?`<div class="who-tabs" role="tablist">${Object.keys(MK).map(m=>`<button role="tab" data-m="${m}" aria-selected="${maker===m}">${MK[m]}<small>${laneLabel(c,m)}</small></button>`).join('')}</div>`:'';
+ const who=view<3&&c.status!=='new'?`<div class="who-tabs" role="tablist">${Object.keys(MK).map(m=>`<button role="tab" data-m="${m}" aria-selected="${view>0&&maker===m}">${MK[m]}<small>${laneLabel(c,m)}</small></button>`).join('')}</div>`:'';
  $('view').innerHTML=links(c)+tabs+who+[shoot,check,done,upload][view](c);
 }
 const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
@@ -266,7 +266,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.id)return open(b.dataset.id);
  if(!cur)return;
  if(b.dataset.v!==undefined){view=+b.dataset.v;return draw()}
- if(b.dataset.m){maker=b.dataset.m;return draw()}
+ if(b.dataset.m){maker=b.dataset.m;view=view||1;return keep(draw)}
  if(b.dataset.copy)return copy(work(cur,b.dataset.copy).caption);
  if(b.id==='museFixBtn'){await saveWork('muse',{fix_req:$('museFix').value.trim()},'메모를 저장했어요')}
  if(b.id==='museCopyBtn')return copy($('museFix').value);
