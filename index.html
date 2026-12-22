@@ -147,10 +147,18 @@ function draw(){
  $('hd').innerHTML=`<div class="top"><button class="back" id="back">← 목록</button><button id="reload">새로고침</button></div><span class="badge">${esc(c.site)}</span><h1><span>${esc(c.name)}</span></h1><div class="who">${esc(c.brand)} · ${esc(c.platform)} · ${esc(c.length_text)}</div>
   <div class="grid"><div><small>상태</small><b>${st(c)[0]}</b></div><div><small>마감</small><b>${md(c.due)} · ${dday(c.due)}</b></div><div><small>촬영</small><b>${got.filter(Boolean).length}/${shots.length}컷</b></div></div>`;
  const tabs=`<div class="steps" role="tablist">${STEPS.map((n,i)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${i<s?'past':i===s?'cur':''}"><small>${i<s?'✓':i+1}</small><b>${n}</b></button>`).join('')}</div>`;
- $('view').innerHTML=tabs+[shoot,check,done,upload][view](c);
+ $('view').innerHTML=links(c)+tabs+[shoot,check,done,upload][view](c);
+}
+const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
+const fileLink=u=>/\/file\/d\//.test(String(u??''))?web(u):'';
+function links(c){
+ const a=(u,t,cls)=>u?`<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:'';
+ const v=fileLink(c.drive_done);
+ const h=a(v,'완성본 보기','sec')+(v&&c.video_name?`<p class="hint">${esc(c.video_name)}</p>`:'')+a(web(c.url),'캠페인 페이지 보기','line')+a(web(c.posted_url),'올린 게시물 보기','line');
+ return h?`<div class="card">${h}</div>`:'';
 }
 function shoot(c){
- if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p>${c.url?`<a class="btn line" href="${esc(c.url)}" target="_blank" rel="noopener">캠페인 페이지 보기</a>`:''}<button class="btn line" id="delBtn">이 카드 지우기</button></div>`;
+ if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p><button class="btn line" id="delBtn">이 카드 지우기</button></div>`;
  const shots=arr(c.shots),got=arr(c.got),n=got.filter(Boolean).length,locked=c.status!=='wait';
  return `${c.warn?`<div class="tip"><b>꼭 지킬 것</b> ${esc(c.warn)}</div>`:''}
  <div class="card"><h3>촬영 목록 · 컷마다 5~10초, 세로, 필터 없이</h3>
