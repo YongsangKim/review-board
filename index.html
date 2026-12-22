@@ -90,13 +90,15 @@ textarea{min-height:70px;resize:vertical}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;align-items:start}
 .cmp iframe{display:block;width:100%;aspect-ratio:9/16;max-height:56vh;border:0;border-radius:12px;background:var(--line)}
 input[type=date],select{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
-.guide{display:flex;gap:10px;margin:0 0 6px 34px}
-.guide a{flex:none}.guide img{display:block;width:96px;aspect-ratio:9/16;border-radius:10px;border:1px solid var(--line)}
-.guide ul{margin:0;padding-left:16px;font-size:13.5px;color:var(--sub)}
+.shot{display:block;max-width:100%;max-height:340px;border-radius:12px;border:1px solid var(--line);margin-top:8px;background:var(--line)}
+.ref{display:inline-block;font-size:12px;font-weight:700;color:var(--red);margin-top:4px}
+input[type=file]{display:block;width:100%;margin-top:8px;font:inherit;font-size:14px;color:var(--sub)}
 .days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.days label{font-size:12.5px;font-weight:700}.days input[type=date]{padding:8px 4px;font-size:13.5px}
 .cmt{border-top:1px solid var(--line);padding:10px 0}.cmt b{font:400 16px Jua,sans-serif}.cmt small{color:var(--sub);margin-left:6px}.cmt p{margin:4px 0 0;white-space:pre-wrap;font-size:14.5px;overflow-wrap:anywhere}
-.cmt button{border:1.5px solid var(--line);background:none;color:var(--sub);border-radius:999px;font:700 12px/1 inherit;padding:5px 10px;float:right;cursor:pointer}
-.cmt.on{background:var(--yelbg);border-radius:12px;padding:10px;border-top:0}.cmt.on button{background:var(--yel);border-color:var(--yel);color:#141e50}
+.cmt button{border:1.5px solid var(--line);background:none;color:var(--sub);border-radius:999px;font-size:12px;font-weight:700;line-height:1;padding:6px 10px;float:right;cursor:pointer}
+.cmt.on{background:var(--yelbg);border-radius:12px;padding:10px;border-top:0}.cmt.on button[data-adopt],.cmt.on button[data-iadopt]{background:var(--yel);border-color:var(--yel);color:#141e50}
+.cmt .del{margin-right:6px}
+dialog{width:min(320px,90vw);border:0;border-radius:18px;padding:18px;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.5)}dialog p{margin:0 0 8px;overflow-wrap:anywhere}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 </style></head><body>
 <div class="wrap">
@@ -115,6 +117,7 @@ input[type=date],select{display:block;width:100%;border:1.5px solid var(--line);
  </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<dialog id="ask"><form method="dialog"><p id="askText"></p><button class="btn sec" value="ok">지우기</button><button class="btn line" value="">취소</button></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
@@ -148,15 +151,16 @@ fetch('guides/index.json').then(r=>r.ok?r.json():{}).then(g=>{GUIDES=g;if(cur&&v
 const WHO=['나','아내','뮤즈','클로드'];
 const store={get:()=>{try{return localStorage.getItem('rv_author')||''}catch{return ''}},set:v=>{try{localStorage.setItem('rv_author',v)}catch{}}};
 const when=t=>{const d=new Date(t);return isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-let cmts=[],list=[],works={},cur=null,view=0,maker='claude',cmp=false,me='';
+let ideas=[],gtab='claude',uid='',picking=false,cmts=[],list=[],works={},cur=null,view=0,maker='claude',cmp=false,me='';
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2400)}
 async function load(){
- const [a,b,m]=await Promise.all([
+ const [a,b,m,g]=await Promise.all([
   sb.from('rv_campaigns').select('*').order('due',{ascending:true,nullsFirst:false}),
   sb.from('rv_works').select('*').order('maker',{ascending:true}),
-  sb.from('rv_comments').select('*').order('created_at',{ascending:true})]);
- const error=a.error||b.error||m.error;
- cmts=m.data||[];
+  sb.from('rv_comments').select('*').order('created_at',{ascending:true}),
+  sb.from('rv_ideas').select('*').order('cut',{ascending:true})]);
+ const error=a.error||b.error||m.error||g.error;
+ cmts=m.data||[];ideas=g.data||[];
  if(error){$('view').innerHTML=`<div class="card done-box"><b>불러오지 못했어요</b><p class="hint">${esc(error.message)}</p></div>`;return}
  list=a.data||[];works={};for(const w of b.data||[])works[w.campaign_id+'|'+w.maker]=w;
  if(cur){cur=list.find(c=>c.id===cur.id)||null}
@@ -164,7 +168,11 @@ async function load(){
 }
 function keep(fn){
  const typed=[...document.querySelectorAll('#view textarea,#view input[type=url],#view input[type=text],#view input[type=date]')].filter(e=>e.id&&e.value!==e.defaultValue).map(e=>[e.id,e.value]);
+ const files=[...document.querySelectorAll('#view input[type=file]')].filter(e=>e.id&&e.files.length);
+ const chosen=[...document.querySelectorAll('#view select')].filter(e=>e.id).map(e=>[e.id,e.value]);
  fn();for(const [id,v] of typed){const e=$(id);if(e)e.value=v}
+ for(const [id,v] of chosen){const e=$(id);if(e&&v)e.value=v}
+ for(const f of files)$(f.id)?.replaceWith(f);
 }
 async function saveWork(m,patch,msg){
  const {data,error}=await sb.from('rv_works').upsert({campaign_id:cur.id,maker:m,...patch},{onConflict:'campaign_id,maker'}).select().single();
@@ -198,7 +206,7 @@ function draw(){
  const tabs=`<div class="steps" role="tablist">${STEPS.map((n,i)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${i<s?'past':i===s?'cur':''}"><small>${i<s?'✓':i+1}</small><b>${n}</b></button>`).join('')}</div>`;
  const who=view<3&&c.status!=='new'?`<div class="who-tabs" role="tablist">${Object.keys(MK).map(m=>`<button role="tab" data-m="${m}" aria-selected="${view>0&&!(cmp&&view===2)&&maker===m}">${MK[m]}<small>${laneLabel(c,m)}</small></button>`).join('')}${view===2&&lanes(c).length>1?`<button role="tab" data-cmp="1" aria-selected="${cmp}" style="grid-column:1/-1">두 버전 비교</button>`:''}</div>`:'';
  const w=warns(c),comparing=cmp&&view===2&&lanes(c).length>1;
- $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+(comparing?'':links(c))+tabs+who+(comparing?compare(c):[shoot,check,done,upload][view](c))+schedule(c)+talk(c);
+ $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+(comparing?'':links(c))+tabs+who+(comparing?compare(c):[shoot,check,done,upload][view](c))+(view===0&&c.status!=='new'?guideCard(c):'')+schedule(c)+talk(c);
 }
 const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
 const fileLink=u=>/\/file\/d\//.test(String(u??''))?web(u):'';
@@ -269,25 +277,59 @@ function schedule(c){
 }
 function talk(c){
  const me2=store.get(),l=cmts.filter(x=>x.campaign_id===c.id);
- return `<div class="card"><h3>의견 나누기 ${l.length||''}</h3>${l.map(x=>`<div class="cmt${x.picked?' on':''}"><button data-adopt="${x.id}">${x.picked?'✓ 채택':'채택'}</button><b>${esc(x.author)}</b><small>${when(x.created_at)}</small><p>${esc(x.body)}</p></div>`).join('')||'<p class="hint" style="margin:0 0 8px">촬영 제안이나 콘티 의견을 남겨 주세요.</p>'}
+ return `<div class="card"><h3>의견 나누기 ${l.length||''}</h3>${l.map(x=>`<div class="cmt${x.picked?' on':''}"><button data-adopt="${x.id}">${x.picked?'✓ 채택':'채택'}</button>${canDel(x,x.author)?`<button class="del" data-cdel="${x.id}">삭제</button>`:''}<b>${esc(x.author)}</b><small>${when(x.created_at)}</small><p>${esc(x.body)}</p>${pic(x.img,'의견 그림')}</div>`).join('')||'<p class="hint" style="margin:0 0 8px">촬영 제안이나 콘티 의견을 남겨 주세요.</p>'}
  <select id="cmtWho"><option value="">이름을 골라 주세요</option>${WHO.map(n=>`<option ${n===me2?'selected':''}>${n}</option>`).join('')}</select>
- <textarea id="cmt" placeholder="의견 적기"></textarea><button class="btn" id="cmtBtn">올리기</button></div>`;
+ <textarea id="cmt" placeholder="의견 적기"></textarea><input type="file" id="cFile" accept="image/jpeg,image/png,image/webp"><button class="btn" id="cmtBtn">올리기</button></div>`;
 }
 function links(c){
  const a=(u,t,cls)=>u?`<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:'';
  const h=videoButtons(allVideos(c))+a(web(c.url),'캠페인 페이지 보기','line')+a(web(c.posted_url),'올린 게시물 보기','line');
  return h?`<div class="card">${h}</div>`:'';
 }
-function guide(c,i){
- const g=GUIDES[c.id]?.[i];if(!g)return '';
- return `<div class="guide"><a href="${esc(g.img)}" target="_blank" rel="noopener"><img src="${esc(g.img)}" alt="${i+1}번 컷 가이드 그림"></a><ul>${arr(g.how).map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`;
+const repoImg=p=>/^guides\/[\w-]+\.svg(\?v=\d+)?$/.test(String(p??''));
+const pic=(p,alt)=>!p?'':repoImg(p)?`<a href="${esc(p)}" target="_blank" rel="noopener"><img class="shot" src="${esc(p)}" alt="${esc(alt)}"></a>`:`<a target="_blank" rel="noopener"><img class="shot" data-path="${esc(p)}" alt="${esc(alt)}"></a>`;
+const canDel=(x,who)=>store.get()===who;
+function guideCard(c){
+ const all=ideas.filter(x=>x.campaign_id===c.id),l=all.filter(x=>x.maker===gtab),shots=arr(c.shots);
+ const cutName=n=>n?n+'번 컷'+(shots[n-1]?' · '+shots[n-1][0]:''):'전체 · 여유 컷';
+ return `<div class="card"><h3>촬영 가이드 의견</h3><div class="who-tabs">${Object.keys(MK).map(m=>`<button data-gtab="${m}" aria-selected="${gtab===m}">${MK[m]}<small>${all.filter(x=>x.maker===m).length}개</small></button>`).join('')}</div>
+ ${l.map(x=>`<div class="cmt${x.picked?' on':''}"><button data-iadopt="${x.id}">${x.picked?'✓ 채택':'채택'}</button>${canDel(x,MK[x.maker])?`<button class="del" data-idel="${x.id}">삭제</button>`:''}<b>${esc(cutName(x.cut))}</b><p>${esc(x.body)}</p>${pic(x.img,cutName(x.cut))}${x.img?'<span class="ref">구도 참고용 · 실제 제품과 다름</span>':''}</div>`).join('')||`<p class="hint">${MK[gtab]} 가이드가 아직 없어요.</p>`}
+ <p class="hint" style="margin-top:12px;font-weight:700">${MK[gtab]} 가이드 올리기</p>
+ <select id="iCut"><option value="0">전체 · 여유 컷</option>${shots.map((x,i)=>`<option value="${i+1}">${i+1}번 컷 · ${esc(x[0])}</option>`).join('')}</select>
+ <input type="text" id="iBody" placeholder="한 줄 설명"><input type="file" id="iFile" accept="image/jpeg,image/png,image/webp">
+ <button class="btn line" id="ideaBtn">가이드 올리기</button>
+ <p class="hint">삭제 버튼은 맨 아래 「의견 나누기」에서 고른 이름이 올린 쪽과 같을 때만 보여요.</p></div>`;
+}
+async function upload1(file){
+ if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error('JPG·PNG·WEBP 그림만 올릴 수 있어요');
+ if(file.size>20*1024*1024)throw new Error('원본이 너무 커요 · 20MB 아래로 골라 주세요');
+ const bmp=await createImageBitmap(file),r=Math.min(1,1600/Math.max(bmp.width,bmp.height)),cv=document.createElement('canvas');
+ cv.width=Math.round(bmp.width*r);cv.height=Math.round(bmp.height*r);
+ const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(bmp,0,0,cv.width,cv.height);
+ const blob=await new Promise(res=>cv.toBlob(res,'image/jpeg',.85));
+ if(!blob||blob.size>5*1024*1024)throw new Error('5MB를 넘어요 · 작은 그림으로 올려 주세요');
+ const path=`up/${cur.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+ const {error}=await sb.storage.from('rv').upload(path,blob,{contentType:'image/jpeg'});
+ if(error)throw new Error(error.message);
+ return path;
+}
+const askDelete=text=>new Promise(res=>{const d=$('ask');$('askText').textContent=text;d.returnValue='';d.onclose=()=>res(d.returnValue==='ok');d.showModal()});
+async function remove(table,rows,id,b){
+ const x=rows.find(v=>String(v.id)===id);
+ if(!await askDelete((x.body?'「'+x.body.slice(0,40)+'」':'이 그림')+' 글을 지울까요? 되돌릴 수 없어요.'))return;
+ b.disabled=true;
+ const {data,error}=await sb.from(table).delete().eq('id',x.id).select();
+ if(error||!data?.length){b.disabled=false;return toast('지우지 못했어요')}
+ rows.splice(rows.indexOf(x),1);
+ if(String(x.img).startsWith('up/'))await sb.storage.from('rv').remove([x.img]);
+ toast('지웠어요');keep(draw);
 }
 function shoot(c){
  if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p><button class="btn line" id="delBtn">이 카드 지우기</button></div>`;
  const shots=arr(c.shots),got=arr(c.got),n=got.filter(Boolean).length,locked=c.status!=='wait';
  return `${c.warn?`<div class="tip"><b>꼭 지킬 것</b> ${esc(c.warn)}</div>`:''}
  <div class="card"><h3>촬영 목록 · 컷마다 ${GUIDES[c.id]?'7~10':'5~10'}초, 세로, 필터 없이</h3>
- ${shots.map((x,i)=>`<div class="row${got[i]?' done':''}"><input type="checkbox" id="g${i}" data-g="${i}" ${got[i]?'checked':''}><label for="g${i}">${i+1}. ${esc(x[0])}${x[1]?`<small>${esc(x[1])}</small>`:''}</label></div>${guide(c,i)}`).join('')}
+ ${shots.map((x,i)=>`<div class="row${got[i]?' done':''}"><input type="checkbox" id="g${i}" data-g="${i}" ${got[i]?'checked':''}><label for="g${i}">${i+1}. ${esc(x[0])}${x[1]?`<small>${esc(x[1])}</small>`:''}</label></div>`).join('')}
  ${arr(GUIDES[c.id+'_extra']).map(t=>`<p class="hint">+ ${esc(t)}</p>`).join('')}
  ${c.shots_ok?`<button class="btn line" id="okOffBtn">✓ ${md(c.shots_ok)} 확정 · 누르면 확정 풀기</button>`:`<button class="btn sec" id="okBtn">이 촬영 목록으로 확정</button>`}
  </div>
@@ -347,12 +389,20 @@ function upload(c){
  <label for="pmaker" style="display:block;margin-top:10px;font-weight:700;font-size:15px">올린 영상</label><select id="pmaker"><option value="">골라 주세요</option>${Object.keys(MK).map(m=>`<option value="${m}" ${(c.posted_maker||picked?.m)===m?'selected':''}>${MK[m]} 버전</option>`).join('')}</select>
  <button class="btn" id="endBtn">${c.status==='end'?'주소 고쳐 저장':'업로드 완료로 바꾸기'}</button></div>`;
 }
+const signed={};
+async function showPics(){
+ for(const im of document.querySelectorAll('img[data-path]:not([src])')){
+  const p=im.dataset.path;
+  if(!signed[p]){const {data}=await sb.storage.from('rv').createSignedUrl(p,3600);if(!data?.signedUrl)continue;signed[p]=data.signedUrl}
+  im.src=signed[p];im.parentElement.href=signed[p];
+ }
+}
 async function showImg(){
  const im=$('contiImg'),path=cur&&work(cur,maker).conti_img;if(!im||!path)return;
  const {data}=await sb.storage.from('rv').createSignedUrl(path,3600);
  if(data?.signedUrl)im.src=data.signedUrl;else im.remove();
 }
-new MutationObserver(()=>{const im=$('contiImg');if(im&&!im.src)showImg()}).observe($('view'),{childList:true});
+new MutationObserver(()=>{const im=$('contiImg');if(im&&!im.src)showImg();showPics()}).observe($('view'),{childList:true});
 const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('복사했어요'),()=>toast('복사가 막혔어요 · 글을 길게 눌러 복사하세요'));
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
@@ -365,12 +415,37 @@ document.addEventListener('click',async e=>{
  if(b.id==='okBtn'){b.disabled=true;await save({shots_ok:ymd()},'촬영 목록을 확정했어요');return keep(draw)}
  if(b.id==='okOffBtn'){b.disabled=true;await save({shots_ok:null},'확정을 풀었어요');return keep(draw)}
  if(b.id==='dayBtn'){b.disabled=true;await save(Object.fromEntries(['day_shoot','day_ready','day_post'].map(k=>[k,$(k).value||null])),'일정을 저장했어요');return draw()}
+ if(b.dataset.gtab){gtab=b.dataset.gtab;return keep(draw)}
+ if(b.dataset.idel)return remove('rv_ideas',ideas,b.dataset.idel,b);
+ if(b.dataset.cdel)return remove('rv_comments',cmts,b.dataset.cdel,b);
+ if(b.dataset.iadopt){
+  const x=ideas.find(v=>String(v.id)===b.dataset.iadopt);b.disabled=true;
+  const {error}=await sb.from('rv_ideas').update({picked:!x.picked}).eq('id',x.id).select().single();
+  if(error){b.disabled=false;return toast('저장 못 했어요 · '+error.message)}
+  x.picked=!x.picked;return keep(draw);
+ }
+ if(b.id==='ideaBtn'){
+  const body=$('iBody').value.trim(),file=$('iFile').files[0],cut=+$('iCut').value;
+  if(!body&&!file)return toast('설명이나 그림을 넣어 주세요');
+  b.disabled=true;b.textContent='올리는 중…';
+  try{
+   const img=file?await upload1(file):'';
+   const {data,error}=await sb.from('rv_ideas').insert({campaign_id:cur.id,maker:gtab,cut,body,img}).select().single();
+   if(error)throw new Error(error.message);
+   ideas.push(data);ideas.sort((p,q)=>p.cut-q.cut);$('iBody').value='';$('iFile').value='';toast('올렸어요');return keep(draw);
+  }catch(err){b.disabled=false;b.textContent='가이드 올리기';return toast('올리지 못했어요 · '+err.message)}
+ }
  if(b.id==='cmtBtn'){
   const author=$('cmtWho').value,body=$('cmt').value.trim();
-  if(!author)return toast('이름을 골라 주세요');if(!body)return toast('의견을 적어 주세요');
-  b.disabled=true;const {data,error}=await sb.from('rv_comments').insert({campaign_id:cur.id,author,body}).select().single();
-  if(error){b.disabled=false;return toast('올리지 못했어요 · '+error.message)}
-  cmts.push(data);$('cmt').value='';toast('올렸어요');return keep(draw);
+  const file=$('cFile').files[0];
+  if(!author)return toast('이름을 골라 주세요');if(!body&&!file)return toast('의견이나 그림을 넣어 주세요');
+  b.disabled=true;
+  try{
+   const img=file?await upload1(file):'';
+   const {data,error}=await sb.from('rv_comments').insert({campaign_id:cur.id,author,body,img}).select().single();
+   if(error)throw new Error(error.message);
+   cmts.push(data);$('cmt').value='';$('cFile').value='';toast('올렸어요');return keep(draw);
+  }catch(err){b.disabled=false;return toast('올리지 못했어요 · '+err.message)}
  }
  if(b.dataset.adopt){
   const x=cmts.find(v=>String(v.id)===b.dataset.adopt);b.disabled=true;
@@ -393,14 +468,16 @@ document.addEventListener('click',async e=>{
  if(b.id==='endBtn'){if(!$('pmaker').value)return toast('어느 영상을 올렸는지 골라 주세요');b.disabled=true;if(await save({posted_url:$('url').value.trim(),posted_at:$('pdate').value||null,posted_maker:$('pmaker').value,status:'end',next_text:''},'수고했어요!'))view=3;draw()}
 });
 document.addEventListener('change',async e=>{
- if(e.target.id==='cmtWho')return store.set(e.target.value);
+ if(e.target.id==='cmtWho'){store.set(e.target.value);return cur&&keep(draw)}
  if(!cur)return;const g=e.target.dataset.g,u=e.target.dataset.u,pick=e.target.dataset.pick;
  if(pick!==undefined){await save({pick});keep(draw)}
  if(g!==undefined){const a=arr(cur.got).slice();a[g]=e.target.checked;const f=$('feel')?.value;await save({got:a});draw();if(f!==undefined&&$('feel'))$('feel').value=f}
  if(u!==undefined){const a=arr(cur.up_got).slice();a[u]=e.target.checked;await save({up_got:a});draw()}
 });
 document.addEventListener('input',e=>{if(e.target.id==='mvCap')$('mvLint').innerHTML=lint(cur,e.target.value)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me)load()});
+document.addEventListener('click',e=>{if(e.target.type==='file')picking=true});
+for(const t of ['change','cancel'])document.addEventListener(t,e=>{if(e.target.type==='file')picking=false},true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&!picking&&![...document.querySelectorAll('#view input[type=file]')].some(f=>f.files.length))load()});
 document.addEventListener('submit',async e=>{
  if(e.target.id==='museForm'){
   e.preventDefault();
@@ -433,7 +510,7 @@ $('login').addEventListener('submit',async e=>{
 async function start(){
  const {data}=await sb.auth.getSession();
  if(!data.session){$('gate').hidden=false;$('app').hidden=true;return}
- me=data.session.user.email;$('gate').hidden=true;$('app').hidden=false;load();
+ me=data.session.user.email;uid=data.session.user.id;$('gate').hidden=true;$('app').hidden=false;load();
 }
 start();
 }
