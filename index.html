@@ -151,10 +151,17 @@ function draw(){
 }
 const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
 const fileLink=u=>/\/file\/d\//.test(String(u??''))?web(u):'';
+function videos(c){
+ return String(c.drive_done??'').split('\n').map(l=>{const i=l.lastIndexOf('|'),url=fileLink(l.slice(i+1)),id=(url.match(/\/file\/d\/([\w-]+)/)||[])[1];return{name:l.slice(0,Math.max(i,0)).trim(),url,dl:id?`https://drive.google.com/uc?export=download&id=${id}`:url}}).filter(v=>v.url);
+}
+function videoButtons(c){
+ const a=(u,t,cls)=>`<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
+ const list=videos(c);
+ return list.map(v=>{const n=v.name||(list.length>1?'완성본':c.video_name||'완성본');return `<p class="hint">${esc(n)}</p>`+a(v.dl,(v.name?v.name.split(' ')[0]+' ':'')+'영상 받기','sec')+a(v.url,(v.name?v.name.split(' ')[0]+' ':'')+'영상 보기','line')}).join('');
+}
 function links(c){
  const a=(u,t,cls)=>u?`<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:'';
- const v=fileLink(c.drive_done);
- const h=a(v,'완성본 보기','sec')+(v&&c.video_name?`<p class="hint">${esc(c.video_name)}</p>`:'')+a(web(c.url),'캠페인 페이지 보기','line')+a(web(c.posted_url),'올린 게시물 보기','line');
+ const h=videoButtons(c)+a(web(c.url),'캠페인 페이지 보기','line')+a(web(c.posted_url),'올린 게시물 보기','line');
  return h?`<div class="card">${h}</div>`:'';
 }
 function shoot(c){
@@ -189,7 +196,7 @@ function check(c){
 function done(c){
  if(!['done','end'].includes(c.status))return `<div class="card done-box"><b>아직 완성 전이에요</b><p class="hint">2단계에서 「생성해 주세요」를 누르면 만들어져요.</p></div>`;
  return `<div class="card"><h3>완성 영상</h3><p style="margin:0"><b>${esc(c.video_name||c.name+'.mp4')}</b></p><p class="hint">드라이브 「완성」 폴더에 있어요</p>
- ${c.drive_done?`<a class="btn sec" href="${esc(c.drive_done)}" target="_blank" rel="noopener">드라이브에서 영상 받기</a>`:''}</div>
+ ${videos(c).length?videoButtons(c):c.drive_done?`<a class="btn sec" href="${esc(web(c.drive_done))}" target="_blank" rel="noopener">드라이브 열기</a>`:''}</div>
  ${c.caption?`<div class="card"><h3>설명글</h3><pre class="copy">${esc(c.caption)}</pre><button class="btn" id="copyBtn">설명글 복사</button></div>`:''}`;
 }
 function upload(c){
