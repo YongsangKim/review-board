@@ -90,6 +90,9 @@ textarea{min-height:70px;resize:vertical}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;align-items:start}
 .cmp iframe{display:block;width:100%;aspect-ratio:9/16;max-height:56vh;border:0;border-radius:12px;background:var(--line)}
 input[type=date],select{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
+.guide{display:flex;gap:10px;margin:0 0 6px 34px}
+.guide a{flex:none}.guide img{display:block;width:96px;aspect-ratio:9/16;border-radius:10px;border:1px solid var(--line)}
+.guide ul{margin:0;padding-left:16px;font-size:13.5px;color:var(--sub)}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 </style></head><body>
 <div class="wrap">
@@ -136,6 +139,8 @@ function overall(c){
 }
 const st=c=>ST[overall(c)]||ST.wait;
 const stTag=c=>`<span class="tag ${st(c)[1]}">${st(c)[0]}</span>`;
+let GUIDES={};
+fetch('guides/index.json').then(r=>r.ok?r.json():{}).then(g=>{GUIDES=g;if(cur&&view===0)keep(draw)}).catch(()=>{});
 let list=[],works={},cur=null,view=0,maker='claude',cmp=false,me='';
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2400)}
 async function load(){
@@ -249,12 +254,16 @@ function links(c){
  const h=videoButtons(allVideos(c))+a(web(c.url),'캠페인 페이지 보기','line')+a(web(c.posted_url),'올린 게시물 보기','line');
  return h?`<div class="card">${h}</div>`:'';
 }
+function guide(c,i){
+ const g=GUIDES[c.id]?.[i];if(!g)return '';
+ return `<div class="guide"><a href="${esc(g.img)}" target="_blank" rel="noopener"><img src="${esc(g.img)}" alt="${i+1}번 컷 가이드 그림"></a><ul>${arr(g.how).map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`;
+}
 function shoot(c){
  if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p><button class="btn line" id="delBtn">이 카드 지우기</button></div>`;
  const shots=arr(c.shots),got=arr(c.got),n=got.filter(Boolean).length,locked=c.status!=='wait';
  return `${c.warn?`<div class="tip"><b>꼭 지킬 것</b> ${esc(c.warn)}</div>`:''}
  <div class="card"><h3>촬영 목록 · 컷마다 5~10초, 세로, 필터 없이</h3>
- ${shots.map((x,i)=>`<div class="row${got[i]?' done':''}"><input type="checkbox" id="g${i}" data-g="${i}" ${got[i]?'checked':''}><label for="g${i}">${i+1}. ${esc(x[0])}${x[1]?`<small>${esc(x[1])}</small>`:''}</label></div>`).join('')}
+ ${shots.map((x,i)=>`<div class="row${got[i]?' done':''}"><input type="checkbox" id="g${i}" data-g="${i}" ${got[i]?'checked':''}><label for="g${i}">${i+1}. ${esc(x[0])}${x[1]?`<small>${esc(x[1])}</small>`:''}</label></div>${guide(c,i)}`).join('')}
  </div>
  <div class="card"><h3>다 찍었으면</h3>
  ${c.drive_shoot?`<a class="btn sec" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열어 올리기</a><p class="hint">드라이브 앱에서 폴더가 열리면 + 를 눌러 영상을 고르세요.</p>`:''}
