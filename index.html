@@ -93,6 +93,10 @@ input[type=date],select{display:block;width:100%;border:1.5px solid var(--line);
 .guide{display:flex;gap:10px;margin:0 0 6px 34px}
 .guide a{flex:none}.guide img{display:block;width:96px;aspect-ratio:9/16;border-radius:10px;border:1px solid var(--line)}
 .guide ul{margin:0;padding-left:16px;font-size:13.5px;color:var(--sub)}
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.days label{font-size:12.5px;font-weight:700}.days input[type=date]{padding:8px 4px;font-size:13.5px}
+.cmt{border-top:1px solid var(--line);padding:10px 0}.cmt b{font:400 16px Jua,sans-serif}.cmt small{color:var(--sub);margin-left:6px}.cmt p{margin:4px 0 0;white-space:pre-wrap;font-size:14.5px;overflow-wrap:anywhere}
+.cmt button{border:1.5px solid var(--line);background:none;color:var(--sub);border-radius:999px;font:700 12px/1 inherit;padding:5px 10px;float:right;cursor:pointer}
+.cmt.on{background:var(--yelbg);border-radius:12px;padding:10px;border-top:0}.cmt.on button{background:var(--yel);border-color:var(--yel);color:#141e50}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 </style></head><body>
 <div class="wrap">
@@ -141,13 +145,18 @@ const st=c=>ST[overall(c)]||ST.wait;
 const stTag=c=>`<span class="tag ${st(c)[1]}">${st(c)[0]}</span>`;
 let GUIDES={};
 fetch('guides/index.json').then(r=>r.ok?r.json():{}).then(g=>{GUIDES=g;if(cur&&view===0)keep(draw)}).catch(()=>{});
-let list=[],works={},cur=null,view=0,maker='claude',cmp=false,me='';
+const WHO=['나','아내','뮤즈','클로드'];
+const store={get:()=>{try{return localStorage.getItem('rv_author')||''}catch{return ''}},set:v=>{try{localStorage.setItem('rv_author',v)}catch{}}};
+const when=t=>{const d=new Date(t);return isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+let cmts=[],list=[],works={},cur=null,view=0,maker='claude',cmp=false,me='';
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2400)}
 async function load(){
- const [a,b]=await Promise.all([
+ const [a,b,m]=await Promise.all([
   sb.from('rv_campaigns').select('*').order('due',{ascending:true,nullsFirst:false}),
-  sb.from('rv_works').select('*').order('maker',{ascending:true})]);
- const error=a.error||b.error;
+  sb.from('rv_works').select('*').order('maker',{ascending:true}),
+  sb.from('rv_comments').select('*').order('created_at',{ascending:true})]);
+ const error=a.error||b.error||m.error;
+ cmts=m.data||[];
  if(error){$('view').innerHTML=`<div class="card done-box"><b>불러오지 못했어요</b><p class="hint">${esc(error.message)}</p></div>`;return}
  list=a.data||[];works={};for(const w of b.data||[])works[w.campaign_id+'|'+w.maker]=w;
  if(cur){cur=list.find(c=>c.id===cur.id)||null}
@@ -179,17 +188,17 @@ function home(){
   <input type="url" id="addUrl" placeholder="https://… 캠페인 주소" required><input type="text" id="addName" placeholder="제품 이름 (몰라도 괜찮아요)"><button class="btn sec" id="addBtn" type="submit">카드 만들기</button></form>`;
  $('view').innerHTML=add+(list.length?list.map(c=>`<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${st(c)[2]*20}"><b>${st(c)[2]}/5</b></span><span>
   <div class="tags">${stTag(c)}${pickTag(c)}<span class="tag dday">${dday(c.due)}</span><span class="tag">${esc(c.platform)}</span></div>
-  <div class="t">${esc(c.name)}</div><div class="d">다음 할 일 · ${esc(c.next_text||NEXT[overall(c)]||'')}</div>${both(c)?`<div class="d">${esc(both(c))}</div>`:''}${postedLine(c)?`<div class="d">${esc(postedLine(c))}</div>`:''}${warns(c).map(x=>`<div class="warns">! ${esc(x)}</div>`).join('')}</span></button>`).join(''):`<div class="card done-box"><b>아직 캠페인이 없어요</b><p class="hint">위에 캠페인 주소를 넣으면 카드가 생겨요.</p></div>`);
+  <div class="t">${esc(c.name)}</div><div class="d">다음 할 일 · ${esc(c.next_text||NEXT[overall(c)]||'')}</div>${both(c)?`<div class="d">${esc(both(c))}</div>`:''}${listExtra(c)}${postedLine(c)?`<div class="d">${esc(postedLine(c))}</div>`:''}${warns(c).map(x=>`<div class="warns">! ${esc(x)}</div>`).join('')}</span></button>`).join(''):`<div class="card done-box"><b>아직 캠페인이 없어요</b><p class="hint">위에 캠페인 주소를 넣으면 카드가 생겨요.</p></div>`);
 }
 function open(id){cur=list.find(c=>c.id===id);view=stepOf(overall(cur));maker=Object.keys(MK).find(m=>work(cur,m).status!=='wait')||'claude';cmp=view===2&&lanes(cur).length>1&&!picked(cur);draw();scrollTo(0,0)}
 function draw(){
  const c=cur,s=stepOf(overall(c)),got=arr(c.got),shots=arr(c.shots);
- $('hd').innerHTML=`<div class="top"><button class="back" id="back">← 목록</button><button id="reload">새로고침</button></div><span class="badge">${esc(c.site)}</span><h1><span>${esc(c.name)}</span></h1><div class="who">${esc(c.brand)} · ${esc(c.platform)} · ${esc(c.length_text)}</div><div class="tags" style="margin-top:6px">${pickTag(c)}${postedLine(c)?`<span class="tag">${esc(postedLine(c))}</span>`:''}</div>
+ $('hd').innerHTML=`<div class="top"><button class="back" id="back">← 목록</button><button id="reload">새로고침</button></div><span class="badge">${esc(c.site)}</span><h1><span>${esc(c.name)}</span></h1><div class="who">${esc(c.brand)} · ${esc(c.platform)} · ${esc(c.length_text)}</div><div class="tags" style="margin-top:6px">${c.shots_ok?`<span class="tag s-end">촬영 목록 확정 ${md(c.shots_ok)}</span>`:''}${pickTag(c)}${postedLine(c)?`<span class="tag">${esc(postedLine(c))}</span>`:''}</div>
   <div class="grid"><div><small>상태</small><b>${st(c)[0]}</b></div><div><small>마감</small><b>${md(c.due)} · ${dday(c.due)}</b></div><div><small>촬영</small><b>${got.filter(Boolean).length}/${shots.length}컷</b></div></div>`;
  const tabs=`<div class="steps" role="tablist">${STEPS.map((n,i)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${i<s?'past':i===s?'cur':''}"><small>${i<s?'✓':i+1}</small><b>${n}</b></button>`).join('')}</div>`;
  const who=view<3&&c.status!=='new'?`<div class="who-tabs" role="tablist">${Object.keys(MK).map(m=>`<button role="tab" data-m="${m}" aria-selected="${view>0&&!(cmp&&view===2)&&maker===m}">${MK[m]}<small>${laneLabel(c,m)}</small></button>`).join('')}${view===2&&lanes(c).length>1?`<button role="tab" data-cmp="1" aria-selected="${cmp}" style="grid-column:1/-1">두 버전 비교</button>`:''}</div>`:'';
  const w=warns(c),comparing=cmp&&view===2&&lanes(c).length>1;
- $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+(comparing?'':links(c))+tabs+who+(comparing?compare(c):[shoot,check,done,upload][view](c));
+ $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+(comparing?'':links(c))+tabs+who+(comparing?compare(c):[shoot,check,done,upload][view](c))+schedule(c)+talk(c);
 }
 const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
 const fileLink=u=>/\/file\/d\//.test(String(u??''))?web(u):'';
@@ -215,6 +224,7 @@ function warns(c){
  if(n!==null&&n<0)w.push('마감이 지났어요');
  else if(n!==null&&n<=7&&!has&&['new','wait'].includes(c.status)&&Object.keys(MK).every(m=>work(c,m).status==='wait'))w.push((n?'마감 '+n+'일 전':'오늘 마감')+'인데 작업 전이에요');
  if(has&&got<shots)w.push(`촬영 체크 ${got}/${shots} · 안 찍은 컷이 있는지 확인`);
+ if(!has&&c.status==='wait'&&c.day_shoot&&daysLeft(c.day_shoot)<0)w.push('촬영 예정일('+md(c.day_shoot)+')이 지났어요');
  if(work(c,'claude').status==='fix')w.push('클로드 수정요청 처리 전');
  if(work(c,'muse').status==='fix')w.push('뮤즈 수정 중');
  return w;
@@ -249,6 +259,20 @@ function compare(c){
  <button class="btn" data-choose="${esc(v.url)}" ${p===undefined||p.url!==v.url?'':'disabled'}>${p&&p.url===v.url?'✓ 선택함':MK[m]+' 영상으로 선택'}</button>
  ${all.length>1?`<p class="hint">다른 버전 ${all.length-1}개는 [${MK[m]}] 탭에 있어요</p>`:''}</div>`}).join('')}</div>`;
 }
+function listExtra(c){
+ const n=cmts.filter(x=>x.campaign_id===c.id).length,t=[c.shots_ok?'촬영 목록 확정 '+md(c.shots_ok):'',c.day_post&&c.status!=='end'?'게시 예정 '+md(c.day_post):'',n?'의견 '+n:''].filter(Boolean).join(' · ');
+ return t?`<div class="d">${esc(t)}</div>`:'';
+}
+function schedule(c){
+ if(c.status==='new')return '';
+ return `<div class="card"><h3>일정</h3><div class="days">${[['day_shoot','촬영'],['day_ready','두 버전 완성'],['day_post','선택·게시']].map(([k,n])=>`<label>${n}<input type="date" id="${k}" value="${esc(c[k]||'')}"></label>`).join('')}</div><button class="btn line" id="dayBtn">일정 저장</button></div>`;
+}
+function talk(c){
+ const me2=store.get(),l=cmts.filter(x=>x.campaign_id===c.id);
+ return `<div class="card"><h3>의견 나누기 ${l.length||''}</h3>${l.map(x=>`<div class="cmt${x.picked?' on':''}"><button data-adopt="${x.id}">${x.picked?'✓ 채택':'채택'}</button><b>${esc(x.author)}</b><small>${when(x.created_at)}</small><p>${esc(x.body)}</p></div>`).join('')||'<p class="hint" style="margin:0 0 8px">촬영 제안이나 콘티 의견을 남겨 주세요.</p>'}
+ <select id="cmtWho"><option value="">이름을 골라 주세요</option>${WHO.map(n=>`<option ${n===me2?'selected':''}>${n}</option>`).join('')}</select>
+ <textarea id="cmt" placeholder="의견 적기"></textarea><button class="btn" id="cmtBtn">올리기</button></div>`;
+}
 function links(c){
  const a=(u,t,cls)=>u?`<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:'';
  const h=videoButtons(allVideos(c))+a(web(c.url),'캠페인 페이지 보기','line')+a(web(c.posted_url),'올린 게시물 보기','line');
@@ -262,8 +286,10 @@ function shoot(c){
  if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p><button class="btn line" id="delBtn">이 카드 지우기</button></div>`;
  const shots=arr(c.shots),got=arr(c.got),n=got.filter(Boolean).length,locked=c.status!=='wait';
  return `${c.warn?`<div class="tip"><b>꼭 지킬 것</b> ${esc(c.warn)}</div>`:''}
- <div class="card"><h3>촬영 목록 · 컷마다 5~10초, 세로, 필터 없이</h3>
+ <div class="card"><h3>촬영 목록 · 컷마다 ${GUIDES[c.id]?'7~10':'5~10'}초, 세로, 필터 없이</h3>
  ${shots.map((x,i)=>`<div class="row${got[i]?' done':''}"><input type="checkbox" id="g${i}" data-g="${i}" ${got[i]?'checked':''}><label for="g${i}">${i+1}. ${esc(x[0])}${x[1]?`<small>${esc(x[1])}</small>`:''}</label></div>${guide(c,i)}`).join('')}
+ ${arr(GUIDES[c.id+'_extra']).map(t=>`<p class="hint">+ ${esc(t)}</p>`).join('')}
+ ${c.shots_ok?`<button class="btn line" id="okOffBtn">✓ ${md(c.shots_ok)} 확정 · 누르면 확정 풀기</button>`:`<button class="btn sec" id="okBtn">이 촬영 목록으로 확정</button>`}
  </div>
  <div class="card"><h3>다 찍었으면</h3>
  ${c.drive_shoot?`<a class="btn sec" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열어 올리기</a><p class="hint">드라이브 앱에서 폴더가 열리면 + 를 눌러 영상을 고르세요.</p>`:''}
@@ -336,6 +362,22 @@ document.addEventListener('click',async e=>{
  if(b.dataset.id)return open(b.dataset.id);
  if(!cur)return;
  if(b.dataset.v!==undefined){view=+b.dataset.v;return draw()}
+ if(b.id==='okBtn'){b.disabled=true;await save({shots_ok:ymd()},'촬영 목록을 확정했어요');return keep(draw)}
+ if(b.id==='okOffBtn'){b.disabled=true;await save({shots_ok:null},'확정을 풀었어요');return keep(draw)}
+ if(b.id==='dayBtn'){b.disabled=true;await save(Object.fromEntries(['day_shoot','day_ready','day_post'].map(k=>[k,$(k).value||null])),'일정을 저장했어요');return draw()}
+ if(b.id==='cmtBtn'){
+  const author=$('cmtWho').value,body=$('cmt').value.trim();
+  if(!author)return toast('이름을 골라 주세요');if(!body)return toast('의견을 적어 주세요');
+  b.disabled=true;const {data,error}=await sb.from('rv_comments').insert({campaign_id:cur.id,author,body}).select().single();
+  if(error){b.disabled=false;return toast('올리지 못했어요 · '+error.message)}
+  cmts.push(data);$('cmt').value='';toast('올렸어요');return keep(draw);
+ }
+ if(b.dataset.adopt){
+  const x=cmts.find(v=>String(v.id)===b.dataset.adopt);b.disabled=true;
+  const {error}=await sb.from('rv_comments').update({picked:!x.picked}).eq('id',x.id).select().single();
+  if(error){b.disabled=false;return toast('저장 못 했어요 · '+error.message)}
+  x.picked=!x.picked;return keep(draw);
+ }
  if(b.dataset.m){maker=b.dataset.m;cmp=false;view=view||1;return keep(draw)}
  if(b.dataset.cmp){cmp=true;return keep(draw)}
  if(b.dataset.choose){b.disabled=true;await save({pick:b.dataset.choose},'선택했어요');return draw()}
@@ -351,6 +393,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='endBtn'){if(!$('pmaker').value)return toast('어느 영상을 올렸는지 골라 주세요');b.disabled=true;if(await save({posted_url:$('url').value.trim(),posted_at:$('pdate').value||null,posted_maker:$('pmaker').value,status:'end',next_text:''},'수고했어요!'))view=3;draw()}
 });
 document.addEventListener('change',async e=>{
+ if(e.target.id==='cmtWho')return store.set(e.target.value);
  if(!cur)return;const g=e.target.dataset.g,u=e.target.dataset.u,pick=e.target.dataset.pick;
  if(pick!==undefined){await save({pick});keep(draw)}
  if(g!==undefined){const a=arr(cur.got).slice();a[g]=e.target.checked;const f=$('feel')?.value;await save({got:a});draw();if(f!==undefined&&$('feel'))$('feel').value=f}
