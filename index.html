@@ -358,6 +358,7 @@ const muRows=c=>{if(muDraft?.id===c.id)return muDraft.rows;const w=work(c,'muse'
 const muEdit=c=>{if(muDraft?.id!==c.id)muDraft={id:c.id,rows:muRows(c).map(x=>x.slice())};return muDraft.rows};
 function museConti(c,w){
  return `<div class="card"><h3>뮤즈 콘티</h3>${contiBlock(w)||'<p class="hint" style="margin:0">아직 저장한 콘티가 없어요.</p>'}</div>
+ <div class="card"><h3>써 보고 느낀 점</h3><p style="margin:0;white-space:pre-wrap">${esc(c.feel)||'<span class="hint">아직 적은 말이 없어요. 「촬영」 탭에서 적으면 여기에 보여요.</span>'}</p></div>
  <div class="card"><h3>뮤즈 콘티 입력</h3><p class="hint" style="margin:0">컷마다 장면 이름과 자막을 적어요. 자막이 여러 개면 줄을 바꿔요.</p>
  ${muRows(c).map((x,i)=>`<div class="mucut"><div><b>${i+1}번 컷</b><button data-mudel="${i}">컷 지우기</button></div><input type="text" data-mu="${i}" data-k="0" aria-label="${i+1}번 컷 장면 이름" placeholder="장면 이름" value="${esc(x[0])}"><textarea data-mu="${i}" data-k="1" aria-label="${i+1}번 컷 자막" placeholder="자막">${esc(x[1])}</textarea></div>`).join('')}
  <button class="btn line" id="muAdd">컷 추가</button><button class="btn" id="muSave">콘티 저장</button>
