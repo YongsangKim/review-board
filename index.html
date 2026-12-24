@@ -176,6 +176,7 @@ function terms(c){
  if(c.status==='new')return '';
  const r=c.rules||{},row=(k,v)=>v?`<p><b>${k}</b> ${esc(v)}</p>`:'';
  return `<details class="card" id="terms"><summary>캠페인 조건</summary>
+ ${c.warn?`<p><b>꼭 지킬 것</b> ${esc(c.warn)}</p>`:''}${web(c.url)?`<a class="btn line" href="${esc(web(c.url))}" target="_blank" rel="noopener">캠페인 페이지 보기</a>`:''}
  ${row('마감',c.due?md(c.due):'')}${row('영상 길이',c.length_text)}${row('필수 해시태그',arr(r.tags).join(' '))}${row('필수 문구',arr(r.phrases).join(', '))}${row('키워드',arr(r.keywords).join(', '))}${row('태그 계정',arr(r.accounts).join(' '))}${row('협찬 표기 위치',r.disclosure_at)}
  <label for="src_${esc(c.id)}" style="display:block;margin-top:12px;font-weight:700;font-size:15px">캠페인 페이지 원문</label><textarea id="src_${esc(c.id)}" rows="6" placeholder="캠페인 페이지의 조건을 그대로 붙여 넣어요">${esc(r.source)}</textarea><button class="btn line" id="srcBtn">원문 저장</button></details>`;
 }
