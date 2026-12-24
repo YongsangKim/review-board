@@ -51,7 +51,7 @@ main{padding:12px 14px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border:0;background:var(--yel);color:#141e50;border-radius:14px;font:400 18px Jua,sans-serif;cursor:pointer;text-decoration:none;margin-top:8px}
 .btn.sec{background:var(--navy);color:var(--onnavy)}.btn.line{background:none;color:var(--ink);border:1.5px solid var(--line)}
 .btn:disabled{opacity:.45;cursor:default}
-textarea,input[type=url]{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
+textarea,input[type=url],.mucut input[type=text]{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
 textarea{min-height:70px;resize:vertical}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 .hint{color:var(--sub);font-size:13px;margin:6px 0 0}
@@ -61,6 +61,7 @@ textarea{min-height:70px;resize:vertical}
 .cut b{font-size:13px;color:var(--sub)}.cut p{margin:2px 0 0;font-size:15px}
 .hl{background:linear-gradient(transparent 45%,#facd3c 45%);color:#141e50;font-weight:800;padding:0 2px}
 .blank{color:var(--red);font-weight:700}
+.mucut{border:1.5px solid var(--line);border-radius:12px;padding:8px 10px 10px;margin-top:8px}.mucut div{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub)}.mucut button{border:0;background:none;color:var(--sub);font:inherit;cursor:pointer;padding:6px}.mucut textarea{min-height:58px}
 .chk{display:grid;gap:4px;font-size:14px;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
 .chk .bad{color:var(--red);font-weight:700}
 .copy{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:12px;font-size:14.5px;margin:0}
@@ -346,16 +347,26 @@ function checkList(w){
 }
 function contiBlock(w){
  return `${w.conti_img?`<img class="conti-img" id="contiImg" alt="콘티 그림">`:''}
- ${arr(w.conti).length?`<div class="conti">${arr(w.conti).map((x,i)=>`<div class="cut"><div class="thumb">${i+1}</div><div><b>${esc(x[0])}</b>${String(x[1]??'').split('|').map(t=>`<p>${/^\(.*\)$/.test(t)?`<span class="blank">${esc(t)}</span>`:`<span class="hl">${esc(t)}</span>`}</p>`).join('')}</div></div>`).join('')}</div>`:''}
+ ${arr(w.conti).length?`<div class="conti">${arr(w.conti).map((x,i)=>`<div class="cut"><div class="thumb">${i+1}</div><div><b>${esc(x[0])}</b>${String(x[1]??'').split('|').filter(Boolean).map(t=>`<p>${/^\(.*\)$/.test(t)?`<span class="blank">${esc(t)}</span>`:`<span class="hl">${esc(t)}</span>`}</p>`).join('')}</div></div>`).join('')}</div>`:''}
  ${checkList(w)}`;
 }
 function museStatus(w){
  return `<div class="card"><h3>뮤즈 진행 상태</h3><div class="who-tabs" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:0">${Object.keys(MS).map(k=>`<button data-ms="${k}" aria-selected="${(w.status||'wait')===k}">${MS[k]}</button>`).join('')}</div></div>`;
 }
+let muDraft=null;
+const muRows=c=>{if(muDraft?.id===c.id)return muDraft.rows;const w=work(c,'muse'),saved=arr(w.conti);return (saved.length?saved:arr(c.shots).map(x=>[x[0],''])).map(x=>[String(x[0]??''),String(x[1]??'').split('|').join('\n')])};
+const muEdit=c=>{if(muDraft?.id!==c.id)muDraft={id:c.id,rows:muRows(c).map(x=>x.slice())};return muDraft.rows};
+function museConti(c,w){
+ return `<div class="card"><h3>뮤즈 콘티</h3>${contiBlock(w)||'<p class="hint" style="margin:0">아직 저장한 콘티가 없어요.</p>'}</div>
+ <div class="card"><h3>뮤즈 콘티 입력</h3><p class="hint" style="margin:0">컷마다 장면 이름과 자막을 적어요. 자막이 여러 개면 줄을 바꿔요.</p>
+ ${muRows(c).map((x,i)=>`<div class="mucut"><div><b>${i+1}번 컷</b><button data-mudel="${i}">컷 지우기</button></div><input type="text" data-mu="${i}" data-k="0" aria-label="${i+1}번 컷 장면 이름" placeholder="장면 이름" value="${esc(x[0])}"><textarea data-mu="${i}" data-k="1" aria-label="${i+1}번 컷 자막" placeholder="자막">${esc(x[1])}</textarea></div>`).join('')}
+ <button class="btn line" id="muAdd">컷 추가</button><button class="btn" id="muSave">콘티 저장</button>
+ <label for="muImg" style="display:block;margin-top:14px;font-weight:700;font-size:15px">콘티 그림 (선택)</label><input type="file" id="muImg" accept="image/jpeg,image/png,image/webp"><button class="btn line" id="muImgBtn">콘티 그림 올리기</button></div>`;
+}
 function check(c){
  const w=work(c,maker);
- if(maker==='muse')return museStatus(w)+`<div class="card"><h3>뮤즈 콘티·수정 메모</h3><p class="hint" style="margin:0">고칠 점을 적어 저장하면 뮤즈가 보드에서 보고 반영해요.</p>${contiBlock(w)}
- <textarea id="museFix" placeholder="예: 3번 자막 고치기">${esc(w.fix_req)}</textarea>
+ if(maker==='muse')return museStatus(w)+museConti(c,w)+`<div class="card"><h3>뮤즈 수정 메모</h3><p class="hint" style="margin:0">고칠 점을 적어 저장하면 뮤즈가 보드에서 보고 반영해요.</p>
+ <textarea id="museFix" rows="8" placeholder="예: 3번 자막 고치기">${esc(w.fix_req)}</textarea>
  <button class="btn line" id="museFixBtn">메모 저장</button><button class="btn" id="museCopyBtn">메모 복사</button></div>`;
  if(w.status==='wait'){const up=c.status==='up';return `<div class="card done-box"><b>${up?'콘티 만드는 중':'아직 촬영 전이에요'}</b><p class="hint">${up?'Claude 가 컷을 고르고 자막을 넣고 있어요.':'1단계에서 올리고 「올렸어요」를 누르면 여기에 콘티가 와요.'}</p></div>`}
  return `<div class="card"><h3>콘티</h3>${contiBlock(w)}
@@ -460,6 +471,23 @@ document.addEventListener('click',async e=>{
  if(b.dataset.ms){if(await saveWork('muse',{status:b.dataset.ms},'뮤즈 상태를 바꿨어요'))keep(draw);return}
  if(b.id==='museFixBtn'){const t=$('museFix').value.trim(),redo=t&&(work(cur,'muse').status!=='wait'||videos(cur,'muse').length);if(await saveWork('muse',{fix_req:t,...(redo?{status:'fix'}:{})},'메모를 저장했어요'))keep(draw);return}
  if(b.id==='museCopyBtn')return copy($('museFix').value);
+ if(b.id==='muAdd'){muEdit(cur).push(['','']);return keep(draw)}
+ if(b.dataset.mudel!==undefined){muEdit(cur).splice(+b.dataset.mudel,1);return keep(draw)}
+ if(b.id==='muSave'){
+  const conti=muRows(cur).map(x=>[x[0].trim(),x[1].split('\n').map(s=>s.trim()).filter(Boolean).join('|')]).filter(x=>x[0]||x[1]);
+  b.disabled=true;const s=work(cur,'muse').status;
+  if(await saveWork('muse',{conti,...(!s||s==='wait'?{status:'conti'}:{})},'콘티를 저장했어요')){muDraft=null;return keep(draw)}
+  b.disabled=false;return;
+ }
+ if(b.id==='muImgBtn'){
+  const file=$('muImg').files[0];if(!file)return toast('그림을 골라 주세요');
+  b.disabled=true;b.textContent='올리는 중…';
+  try{
+   const conti_img=await upload1(file);
+   if(!await saveWork('muse',{conti_img},'콘티 그림을 올렸어요'))throw new Error('저장 실패');
+   $('muImg').value='';return keep(draw);
+  }catch(err){b.disabled=false;b.textContent='콘티 그림 올리기';return toast('올리지 못했어요 · '+err.message)}
+ }
  if(b.id==='upBtn'){b.disabled=true;if(await save({status:'up',feel:$('feel').value,next_text:''},'알렸어요 · Claude 가 콘티를 만들어요')){view=1}draw()}
  if(b.id==='feelBtn'){await save({feel:$('feel').value},'느낀 점을 저장했어요')}
  if(b.id==='mkBtn'){b.disabled=true;await saveWork('claude',{status:'make'},'생성을 요청했어요');draw()}
@@ -474,6 +502,7 @@ document.addEventListener('change',async e=>{
  if(g!==undefined){const a=arr(cur.got).slice();a[g]=e.target.checked;const f=$('feel')?.value;await save({got:a});draw();if(f!==undefined&&$('feel'))$('feel').value=f}
  if(u!==undefined){const a=arr(cur.up_got).slice();a[u]=e.target.checked;await save({up_got:a});draw()}
 });
+document.addEventListener('input',e=>{const i=e.target.dataset.mu;if(i!==undefined&&cur)muEdit(cur)[+i][+e.target.dataset.k]=e.target.value});
 document.addEventListener('input',e=>{if(e.target.id==='mvCap')$('mvLint').innerHTML=lint(cur,e.target.value)});
 document.addEventListener('click',e=>{if(e.target.type==='file')picking=true});
 for(const t of ['change','cancel'])document.addEventListener(t,e=>{if(e.target.type==='file')picking=false},true);
