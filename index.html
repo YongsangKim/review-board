@@ -89,7 +89,6 @@ textarea{min-height:70px;resize:vertical}
 .warnbox{border:2px solid var(--red);border-radius:14px;padding:9px 14px;margin:0 0 10px;color:var(--red);font-size:14px;font-weight:700}
 .tag.pick-none{background:var(--red);color:light-dark(#fff,#0f1530)}
 .cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;align-items:start}
-.cmp iframe{display:block;width:100%;aspect-ratio:9/16;max-height:56vh;border:0;border-radius:12px;background:var(--line)}
 input[type=date],select{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
 .shot{display:block;max-width:100%;max-height:340px;border-radius:12px;border:1px solid var(--line);margin-top:8px;background:var(--line)}
 .ref{display:inline-block;font-size:12px;font-weight:700;color:var(--red);margin-top:4px}
@@ -212,13 +211,13 @@ function draw(){
 const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
 const fileLink=u=>/\/file\/d\//.test(String(u??''))?web(u):'';
 function videos(c,m){
- return String(work(c,m).videos??'').split('\n').map(l=>{const i=l.lastIndexOf('|'),url=fileLink(l.slice(i+1)),id=(url.match(/\/file\/d\/([\w-]+)/)||[])[1];return{m,name:l.slice(0,Math.max(i,0)).trim(),url,dl:id?`https://drive.google.com/uc?export=download&id=${id}`:url}}).filter(v=>v.url);
+ return String(work(c,m).videos??'').split('\n').map(l=>{const i=l.lastIndexOf('|'),url=fileLink(l.slice(i+1));return{m,name:l.slice(0,Math.max(i,0)).trim(),url}}).filter(v=>v.url);
 }
 const allVideos=c=>Object.keys(MK).flatMap(m=>videos(c,m));
 const vname=v=>MK[v.m]+(v.name?' '+v.name:'');
 function videoButtons(list){
  const a=(u,t,cls)=>`<a class="btn ${cls}" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`;
- return list.map(v=>{const t=(MK[v.m]+' '+v.name.split(' ')[0]).trim();return `<p class="hint">${esc(vname(v))}</p>`+a(v.dl,t+' 영상 받기','sec')+a(v.url,t+' 영상 보기','line')}).join('');
+ return list.map(v=>{const t=(MK[v.m]+' '+v.name.split(' ')[0]).trim();return `<p class="hint">${esc(vname(v))}</p>`+a(v.url,t+' 영상 드라이브에서 보기','sec')}).join('');
 }
 const lanes=c=>Object.keys(MK).filter(m=>videos(c,m).length);
 const picked=c=>allVideos(c).find(v=>v.url===c.pick);
@@ -261,8 +260,8 @@ function lint(c,text){
 }
 function compare(c){
  const p=picked(c);
- return `<div class="cmp">${lanes(c).map(m=>{const all=videos(c,m),v=p&&p.m===m?p:all[all.length-1],w=work(c,m),id=(v.url.match(/\/file\/d\/([\w-]+)/)||[])[1];
- return `<div class="card"><h3>${MK[m]} <small>${esc(v.name)}</small></h3>${id?`<iframe src="https://drive.google.com/file/d/${id}/preview" title="${esc(vname(v))}" allow="autoplay; fullscreen" allowfullscreen></iframe>`:''}
+ return `<div class="cmp">${lanes(c).map(m=>{const all=videos(c,m),v=p&&p.m===m?p:all[all.length-1],w=work(c,m);
+ return `<div class="card"><h3>${MK[m]} <small>${esc(v.name)}</small></h3>
  <a class="btn line" href="${esc(v.url)}" target="_blank" rel="noopener">드라이브에서 보기</a>
  ${w.caption?`${checkList(w)}${lint(c,w.caption)}<pre class="copy">${esc(w.caption)}</pre><button class="btn line" data-copy="${m}">설명글 복사</button>`:'<p class="hint">설명글이 아직 없어요</p>'}
  <button class="btn" data-choose="${esc(v.url)}" ${p===undefined||p.url!==v.url?'':'disabled'}>${p&&p.url===v.url?'✓ 선택함':MK[m]+' 영상으로 선택'}</button>
