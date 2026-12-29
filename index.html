@@ -121,6 +121,7 @@ details.fold>summary{cursor:pointer;font:400 18px/1.3 Jua,sans-serif}details.fol
 input.t{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
 .camp{height:100%}.cards{display:grid;gap:10px}.camp{margin-bottom:0}
 @media (min-width:900px){.wrap{max-width:1080px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}.addbox{max-width:560px}}
+#studio .btn{float:none;font:400 16px Jua,sans-serif}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 </style></head><body>
 <div class="wrap">
@@ -222,7 +223,7 @@ const stTag=c=>`<span class="tag ${st(c)[1]}">${st(c)[0]}</span>`;
 let GUIDES={};
 fetch('guides/index.json').then(r=>r.ok?r.json():{}).then(g=>{GUIDES=g;if(cur&&view===0)keep(draw)}).catch(()=>{});
 const when=t=>{const d=new Date(t);return isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-let people=[],seen={},visit={},reviews=[],flow=false,ideas=[],gtab='claude',uid='',picking=false,cmts=[],list=[],works={},cur=null,view=0,maker='claude',cmp=false,me='';
+let studio=false,drafts=[],people=[],seen={},visit={},reviews=[],flow=false,ideas=[],gtab='claude',uid='',picking=false,cmts=[],list=[],works={},cur=null,view=0,maker='claude',cmp=false,me='';
 const fileIn=(id,t='그림 고르기')=>`<label class="btn line filebtn"><span data-t="${t}">${t}</span><input type="file" id="${id}" aria-label="${t}" accept="image/jpeg,image/png,image/webp"></label>`;
 const fileName=f=>{const e=f.closest('.filebtn')?.querySelector('span');if(e)e.textContent=f.files[0]?.name||e.dataset.t};
 const mine=()=>people.find(p=>p.email===me);
@@ -286,6 +287,7 @@ async function addReview(id,state,b){
  b.disabled=true;
  const {data,error}=await sb.from('rv_reviews').insert({campaign_id:cur.id,...it,state,memo}).select().single();
  if(error){b.disabled=false;return toast('저장 못 했어요 · '+error.message)}
+ if(it.kind==='caption')await loadStudio();
  reviews.push(data);if(memo){$('m_'+id).value='';$('d_'+id).open=false}
  toast(memo?'메모를 남겼어요 · AI가 다음에 읽고 고쳐요':'확인했다고 남겼어요');keep(draw);
 }
@@ -305,12 +307,18 @@ async function load(){
   sb.from('rv_works').select('*').order('maker',{ascending:true}),
   sb.from('rv_comments').select('*').order('created_at',{ascending:true}),
   sb.from('rv_ideas').select('*').order('cut',{ascending:true}),
-  loadFlow()]);
+  loadFlow(),loadStudio()]);
  const error=a.error||b.error||m.error||g.error;
  cmts=m.data||[];ideas=g.data||[];
  if(error){$('view').innerHTML=`<div class="card done-box"><b>불러오지 못했어요</b><p class="hint">${esc(error.message)}</p></div>`;return}
  list=a.data||[];works={};for(const w of b.data||[])works[w.campaign_id+'|'+w.maker]=w;
  if(cur){cur=list.find(c=>c.id===cur.id)||null}
+ const want=!cur&&urlC();
+ if(want){
+  const has=list.some(c=>c.id===want);
+  if(!has||!history.state?.in)history.replaceState(null,'',location.pathname);
+  if(has){if(!history.state?.in)pushC(want);return show(want)}
+ }
  keep(cur?draw:home);
 }
 function keep(fn){
@@ -345,7 +353,7 @@ function campCard(c){
 const needsMe=c=>todo(c).some(t=>t.startsWith('사람'))||freshAll(c).some(x=>x.ai);
 function home(){
  cur=null;visit={};eye.disconnect();
- const by=f=>list.filter(f),end=by(c=>c.status==='end').sort((a,b)=>String(b.posted_at||'9').localeCompare(String(a.posted_at||'9'))),hold=by(c=>c.status==='hold'),drafts=by(draft);
+ const by=f=>list.filter(f),end=by(c=>c.status==='end').sort((a,b)=>String(b.posted_at||'9').localeCompare(String(a.posted_at||'9'))),hold=by(c=>c.status==='hold'),blanks=by(draft);
  const active=by(c=>!['end','hold'].includes(c.status)&&!draft(c)),ask=active.filter(needsMe),rest=active.filter(c=>!ask.includes(c));
  $('hd').innerHTML=`<div class="top"><span class="badge">우리 둘만 보는 진행 보드</span><span><button id="reload">새로고침</button> · <button id="logout">로그아웃</button></span></div><h1><span>체험단 보드</span></h1>
   <div class="grid"><div><small>진행 중</small><b>${active.length}개</b></div><div><small>가까운 마감</small><b>${md(active.find(c=>c.due)?.due)}</b></div><div><small>업로드 완료</small><b>${end.length}개</b></div></div>`;
@@ -355,9 +363,22 @@ function home(){
  const add=`<details class="addbox fold" id="addFold"${list.length?'':' open'}><summary>+ 새 캠페인 주소 넣기</summary><form id="addForm" novalidate><p class="hint" style="margin:0">선정된 체험단 주소를 붙여 넣으면 Claude 가 촬영 목록을 만들어 카드를 채워요.</p>
   <input type="url" id="addUrl" aria-label="캠페인 주소" placeholder="https://… 캠페인 주소"><input type="text" id="addName" aria-label="제품 이름" placeholder="제품 이름 (몰라도 괜찮아요)"><button class="btn sec" id="addBtn" type="submit">카드 만들기</button></form></details>`;
  const who=!flow?'<p class="hint">새 글·확인 기록을 쓰려면 supabase/07_review_flow.sql 을 한 번 실행해 주세요.</p>':mine()?.kind==='human'?`<details class="group" id="nameFold"><summary style="font-size:15px">내 이름 · ${esc(myName())}</summary><p class="hint">의견과 확인 기록에 이 이름이 붙어요.</p><input type="text" class="t" id="myName" maxlength="20" aria-label="내 이름" value="${esc(myName())}"><button class="btn line" id="nameBtn">이름 저장</button></details>`:'';
- $('view').innerHTML=add+(list.length?sec('확인 필요',ask)+sec(ask.length?'AI 작업 중':'진행 중',rest)+sec('준비 중 · 이름이나 주소 없음',drafts)+fold('gHold','보류',hold)+fold('gEnd','업로드 완료',end):`<div class="card done-box"><b>아직 캠페인이 없어요</b><p class="hint">위에 캠페인 주소를 넣으면 카드가 생겨요.</p></div>`)+who;
+ $('view').innerHTML=add+(list.length?sec('확인 필요',ask)+sec(ask.length?'AI 작업 중':'진행 중',rest)+sec('준비 중 · 이름이나 주소 없음',blanks)+fold('gHold','보류',hold)+fold('gEnd','업로드 완료',end):`<div class="card done-box"><b>아직 캠페인이 없어요</b><p class="hint">위에 캠페인 주소를 넣으면 카드가 생겨요.</p></div>`)+who;
 }
-function open(id){cur=list.find(c=>c.id===id);visit={};view=stepNo(cur);maker=Object.keys(MK).find(m=>work(cur,m).status!=='wait')||'claude';cmp=view===2&&lanes(cur).length>1&&!picked(cur);draw();scrollTo(0,0)}
+// 상세는 주소(?c=)를 가져서 휴대폰 뒤로가기로 목록에 돌아온다.
+let listY=0;
+history.scrollRestoration='manual';
+const urlC=()=>new URLSearchParams(location.search).get('c');
+const pushC=id=>history.pushState({in:1},'','?c='+encodeURIComponent(id));
+function open(id){listY=scrollY;pushC(id);show(id)}
+const toList=()=>{home();scrollTo(0,listY)};
+addEventListener('popstate',()=>{
+ if(!me)return;
+ if($('ask').open)$('ask').close();
+ const id=urlC();
+ if(id&&list.some(c=>c.id===id))show(id);else toList();
+});
+function show(id){cur=list.find(c=>c.id===id);visit={};view=stepNo(cur);maker=Object.keys(MK).find(m=>work(cur,m).status!=='wait')||'claude';cmp=view===2&&lanes(cur).length>1&&!picked(cur);draw();scrollTo(0,0)}
 function draw(){
  const c=cur,s=stepNo(c),got=arr(c.got),shots=arr(c.shots);
  $('hd').innerHTML=`<div class="top"><button class="back" id="back">← 목록</button><button id="reload">새로고침</button></div><span class="badge">${esc(c.site)}</span><h1><span>${esc(c.name)}</span></h1><div class="who">${esc(c.brand)} · ${esc(c.platform)} · ${esc(c.length_text)}</div><div class="tags" style="margin-top:6px">${stTag(c)}${c.shots_ok?`<span class="tag s-end">촬영 목록 확정 ${md(c.shots_ok)}</span>`:''}${pickTag(c)}${postedLine(c)?`<span class="tag">${esc(postedLine(c))}</span>`:''}</div>
@@ -369,7 +390,7 @@ function draw(){
  const w=warns(c),comparing=cmp&&view===2&&lanes(c).length>1;
  $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+todoBox(c)+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs+who
   +'<div class="cols"><div>'+(comparing?compare(c):[shoot,check,done,upload][view](c))+(view===1||view===2&&!comparing?soundCard(c,maker):'')+(view===0&&c.status!=='new'?guideCard(c):'')
-  +'</div><div>'+assets(c)+terms(c)+schedule(c)+talk(c)+'</div></div>';
+  +'</div><div>'+assets(c)+terms(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>';
  watchSecs();
 }
 const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
@@ -600,6 +621,32 @@ function upload(c){
  <button class="btn" id="endBtn">${end?'고쳐 저장':'업로드 완료로 바꾸기'}</button>
  ${web(c.posted_url)?`<a class="btn line" href="${esc(web(c.posted_url))}" target="_blank" rel="noopener">올린 게시물 보기</a>`:''}</div>`;
 }
+// Content Studio: 이 캠페인으로 만든 글. 확인은 가져온 설명글(rv_works.caption)에 하고, 상태는 DB 트리거가 Studio 에 옮긴다.
+const STUDIO='https://content-studio-sable-eight.vercel.app/';
+const CS={draft:'초안',review:'검토중',fix:'고쳐 주세요',approved:'확인됨',published:'발행됨',archived:'보관'};
+const noAi=c=>/AI\s*(생성|작성)[^·\n]*(금지|불가|X)/i.test(c.warn||'');
+function csText(x){
+ const p=x.sns_posts||{},cap=String(p.instagram_caption??'').trim(),have=cap.split(/\s+/);
+ const tags=[...new Set(arr(p.instagram_hashtags).map(t=>'#'+String(t).trim().replace(/^#+/,'').replace(/\s+/g,'')))].filter(t=>t.length>1&&!have.includes(t));
+ return [cap,tags.join(' ')].filter(Boolean).join('\n\n');
+}
+function studioCard(c){
+ if(!studio||c.status==='new')return '';
+ const l=drafts.filter(x=>x.campaign_id===c.id&&x.status!=='archived'),ban=noAi(c);
+ return `<div class="card" id="studio"><h3>Content Studio 초안 ${l.length||''}</h3>
+ ${ban?'<p class="hint">이 캠페인은 AI로 쓴 후기가 금지라 초안을 만들 수 없어요.</p>':`<a class="btn line" id="csNew" href="${STUDIO}?campaign=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Content Studio로 초안 만들기</a><p class="hint">제품명·키워드·조건·금지 표현이 채워진 채로 열려요.</p>`}
+ ${l.map(x=>{const t=csText(x),into=Object.keys(MK).filter(m=>work(c,m).content_id===x.id),stale=into.filter(m=>work(c,m).caption!==t);
+  return `<details class="cmt fold" id="cs_${esc(x.id)}"><summary style="font-size:16px">${esc(x.title)} <span class="ai">${CS[x.status]||esc(x.status)}</span></summary>
+  <small style="margin-left:0">${when(x.created_at)}</small>${x.status==='fix'&&x.review_memo?`<p><b>고쳐 주세요</b> · ${esc(x.review_memo)}</p>`:''}
+  ${into.map(m=>stale.includes(m)?`<p class="sndwarn">! ${MK[m]} 칸에 가져온 글과 달라요. 바뀐 글을 쓰려면 다시 가져오세요</p>`:`<p class="hint" style="font-weight:700">✓ ${MK[m]} 설명글로 가져옴</p>`).join('')}
+  ${t?`${lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':Object.keys(MK).filter(m=>!into.includes(m)||stale.includes(m)).map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${MK[m]} 설명글로 ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}`:'<p class="hint">인스타 설명글이 없는 초안이에요.</p>'}
+  ${into.map(m=>`<button class="btn" data-csgo="${m}">${MK[m]} 설명글 확인하러 가기</button>`).join('')}
+  <a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a></details>`}).join('')||(ban?'':'<p class="hint">아직 만든 초안이 없어요.</p>')}</div>`;
+}
+async function loadStudio(){
+ const {data,error}=await sb.from('cs_contents').select('id,title,status,campaign_id,sns_posts,review_memo,created_at').order('created_at',{ascending:false});
+ studio=!error;drafts=(data||[]).filter(x=>x.campaign_id);
+}
 const signed={};
 async function showPics(){
  for(const im of document.querySelectorAll('img[data-path]:not([src])')){
@@ -620,7 +667,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.id==='logout'){await sb.auth.signOut();return location.reload()}
  if(b.id==='reload')return load().then(()=>toast('새로 불러왔어요'));
- if(b.id==='back'){home();return scrollTo(0,0)}
+ if(b.id==='back')return history.back();
  if(b.id==='nameBtn'){
   const name=$('myName').value.trim();if(!name)return toast('이름을 적어 주세요');if(aiName(name))return toast('클로드·뮤즈 이름은 쓸 수 없어요');
   b.disabled=true;const {error}=await sb.from('rv_people').update({name}).eq('email',me).select().single();
@@ -679,6 +726,14 @@ document.addEventListener('click',async e=>{
  if(b.dataset.cmp){cmp=true;return keep(draw)}
  if(b.dataset.choose){b.disabled=true;const v=allVideos(cur).find(x=>x.url===b.dataset.choose);await save({pick:v.url,...(cur.status==='end'?{posted_maker:v.m}:{})},'선택했어요 · 「올리기」에도 반영돼요');return keep(draw)}
  if(b.dataset.copy)return copy(work(cur,b.dataset.copy).caption);
+ if(b.dataset.csgo){maker=b.dataset.csgo;view=2;cmp=false;keep(draw);return goTo('.steps')}
+ if(b.dataset.csin){
+  const x=drafts.find(v=>v.id===b.dataset.csin),m=b.dataset.lane,old=work(cur,m).caption,caption=csText(x);
+  if(old&&old!==caption&&!await askDelete(`${MK[m]} 칸에 이미 설명글이 있어요. 「${old.slice(0,40)}…」 대신 이 글로 바꿀까요? 되돌릴 수 없어요.`,'바꾸기'))return;
+  b.disabled=true;
+  if(await saveWork(m,{caption,content_id:x.id},'가져왔어요 · 확인하거나 고칠 점을 남겨 주세요')){await loadStudio();maker=m;view=2;cmp=false;keep(draw);return goTo('.steps')}
+  b.disabled=false;return;
+ }
  if(b.dataset.ms){if(await saveWork('muse',{status:b.dataset.ms},'뮤즈 상태를 바꿨어요'))keep(draw);return}
  if(b.id==='museFixBtn'){const t=$('museFix').value.trim(),redo=t&&(work(cur,'muse').status!=='wait'||videos(cur,'muse').length);if(await saveWork('muse',{fix_req:t,...(redo?{status:'fix'}:{})},'메모를 저장했어요'))keep(draw);return}
  if(b.id==='museCopyBtn')return copy($('museFix').value);
@@ -751,6 +806,7 @@ document.addEventListener('submit',async e=>{
   if(url&&!name)return toast('버전 이름을 적어 주세요');
   const len=$('mvLen').value.trim();if(len&&!(+len>0))return toast('영상 길이는 초 숫자로 적어 주세요');
   const patch={caption};
+  if(work(cur,'muse').content_id&&caption!==work(cur,'muse').caption)patch.content_id=null;
   if(url||len)patch.checks=arr(work(cur,'muse').checks).filter(x=>!isLen(x[0])).concat(len?[lenCheck(cur,+len)]:[]);
   if(url){patch.videos=String(work(cur,'muse').videos??'').split('\n').filter(l=>l&&l.slice(0,l.lastIndexOf('|'))!==name).concat(name+'|'+url).join('\n');patch.video_name=name;patch.status='done'}
   $('mvBtn').disabled=true;
