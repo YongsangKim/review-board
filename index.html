@@ -343,13 +343,14 @@ async function saveWork(m,patch,msg){
 // 설명글 비우기. 보고 있던 글일 때만 지우고, 연결된 Studio 글은 초안으로 되돌린다.
 async function clearCap(m,b){
  const c=cur,w=work(c,m),old=w.caption,cid=w.content_id;
- if(!await askDelete(`${MK[m]} 칸의 ${capName(w)} 「${old.slice(0,40)}${old.length>40?'…':''}」을 지울까요? 되돌릴 수 없어요.${cid?'\nStudio에 있는 초안은 지워지지 않고 「초안」 상태로 돌아가요.':''}`))return;
+ if(!await askDelete(`${MK[m]} 칸의 ${capName(w)} 「${old.slice(0,40)}${old.length>40?'…':''}」을 지울까요? 이 글에 남긴 확인 기록과 메모도 함께 지워지고, 되돌릴 수 없어요.${cid?'\nStudio에 있는 초안은 지워지지 않고 「초안」 상태로 돌아가요.':''}`))return;
  b.disabled=true;
  const at=q=>q.eq('campaign_id',c.id).eq('maker',m),{data,error}=await at(sb.from('rv_works').update({caption:'',content_id:null})).eq('caption',old).select();
  if(error||!data?.length){b.disabled=false;return toast(error?'지우지 못했어요 · '+error.message:'그 사이 글이 바뀌었어요 · 새로고침한 뒤 다시 해 주세요')}
  // 지운 것이 「새 글」로 보이지 않게 작성 시각을 되돌린다.
  const r=await at(sb.from('rv_works').update(w.videos?{done_at:w.done_at,done_by:w.done_by||''}:{done_at:null,done_by:''})).select();
  works[c.id+'|'+m]=r.data?.[0]||data[0];
+ await loadFlow(); // 이 글의 확인 기록과 메모는 DB(10_clear_caption.sql)가 지운다
  let bad=null;
  if(cid&&!Object.values(works).some(x=>x.content_id===cid)){
   bad=(await sb.from('cs_contents').update({status:'draft',review_memo:'',review_by:'',review_at:null}).eq('id',cid).in('status',['review','fix','approved'])).error;
