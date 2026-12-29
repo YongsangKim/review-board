@@ -4,7 +4,7 @@
 <title>체험단 보드</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1530);--card:light-dark(#f4f5fa,#1a2246);--ink:light-dark(#141e50,#eef0fa);--sub:light-dark(#5d6488,#a5abc9);--line:light-dark(#e2e4ef,#2b3463);--edge:light-dark(#858dae,#7783b8);--yel:#facd3c;--yelbg:light-dark(#fff6d6,#3a3417);--navy:light-dark(#141e50,#facd3c);--onnavy:light-dark(#fff,#141e50);--ok:light-dark(#1f7a4d,#6cd49b);--okbg:light-dark(#e3f5ea,#183a2a);--red:light-dark(#c2342a,#ff8a80);--blue:light-dark(#2c5d9c,#8db8f0);--bluebg:light-dark(#e6eef9,#1d2a4d)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1530);--card:light-dark(#f4f5fa,#1a2246);--ink:light-dark(#141e50,#eef0fa);--sub:light-dark(#5d6488,#a5abc9);--line:light-dark(#e2e4ef,#2b3463);--soft:light-dark(#dde3f5,#303b72);--redbg:light-dark(#fbe3e0,#4a2636);--yel:#facd3c;--yelbg:light-dark(#fff6d6,#3a3417);--navy:light-dark(#141e50,#facd3c);--onnavy:light-dark(#fff,#141e50);--ok:light-dark(#1f7a4d,#6cd49b);--okbg:light-dark(#e3f5ea,#183a2a);--red:light-dark(#c2342a,#ff8a80);--blue:light-dark(#2c5d9c,#8db8f0);--bluebg:light-dark(#e6eef9,#1d2a4d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip}
@@ -16,7 +16,7 @@ header h1{margin:8px 0 4px;font:400 34px/1.15 Jua,sans-serif;letter-spacing:-.01
 header h1 span{background:linear-gradient(transparent 52%,var(--yel) 52%,var(--yel) 94%,transparent 94%);padding:0 6px;color:#141e50;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) header h1 span{color:#141e50;background:var(--yel);border-radius:6px}}
 header .who{color:var(--sub);font-size:14px}
-.back,.top button{border:1.5px solid var(--edge);background:var(--bg);color:var(--ink);border-radius:999px;font:inherit;font-size:13.5px;font-weight:700;padding:6px 14px;margin-bottom:6px;cursor:pointer}
+.back,.top button{border:0;background:var(--soft);color:var(--ink);border-radius:999px;font:inherit;font-size:13px;font-weight:700;padding:6px 13px;margin-bottom:6px;cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:14px;border-top:2px solid var(--ink);border-bottom:1px solid var(--line)}
 .grid div{padding:10px 4px}.grid div+div{border-left:1px solid var(--line);padding-left:12px}
 .grid small{display:block;color:var(--sub);font-size:12px}.grid b{font:400 19px/1.2 Jua,sans-serif}
@@ -48,12 +48,13 @@ main{padding:12px 14px}
 .row input{width:24px;height:24px;flex:none;margin-top:1px;accent-color:#141e50}
 .row label{flex:1;font-size:15px;cursor:pointer}.row label small{display:block;color:var(--sub);font-size:13px}
 .row.done label{opacity:.5;text-decoration:line-through}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border:0;background:var(--yel);color:#141e50;border-radius:14px;font:400 18px Jua,sans-serif;cursor:pointer;text-decoration:none;margin-top:8px}
-.btn.sec{background:var(--navy);color:var(--onnavy)}.btn.line{background:var(--bg);color:var(--ink);border:1.5px solid var(--edge)}.btn.bad{color:var(--red);border-color:var(--red)}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:48px;padding:10px 14px;border:0;background:var(--yel);color:#141e50;border-radius:12px;font:700 15.5px/1.3 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;text-align:center;cursor:pointer;text-decoration:none;margin-top:10px;transition:filter .12s,transform .12s}
+.btn.sec{background:var(--navy);color:var(--onnavy)}.btn.line{background:var(--soft);color:var(--ink)}.btn.line.bad{background:var(--redbg);color:var(--red)}
 .btn:disabled{opacity:.45;cursor:default}
-/* 누를 수 있는 것은 아래쪽이 도톰하고, 누르면 들어간다. 새 창으로 가는 버튼에는 ↗ */
-.btn:not(:disabled){box-shadow:0 3px 0 light-dark(#c99a0a,#8a6b10)}.btn.sec:not(:disabled){box-shadow:0 3px 0 light-dark(#7d86b5,#8a6b10)}.btn.line:not(:disabled){box-shadow:0 3px 0 var(--edge)}.btn.bad:not(:disabled){box-shadow:0 3px 0 var(--red)}
-.btn:not(:disabled):active{transform:translateY(3px);box-shadow:none}
+/* 누를 수 있는 것은 색을 채운다: 노랑·남색은 주요 동작, 옅은 남색은 그 밖의 동작, 옅은 빨강은 지우기. 새 창은 ↗ */
+@media (hover:hover){.btn:not(:disabled):hover{filter:brightness(.96)}}
+.btn:not(:disabled):active,.rev .acts button:active{transform:scale(.98);filter:brightness(.92)}
+.btns{display:flex;gap:8px;margin-top:10px}.btns .btn{margin-top:0}.btns .bad{flex:0 0 92px}
 a.btn[target=_blank]::after{content:"↗";content:"↗"/"새 창";font:700 14px/1 sans-serif;opacity:.65}
 textarea,input[type=url],.mucut input[type=text],input.sd{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
 textarea{min-height:70px;resize:vertical}
@@ -65,7 +66,7 @@ textarea{min-height:70px;resize:vertical}
 .cut b{font-size:13px;color:var(--sub)}.cut p{margin:2px 0 0;font-size:15px}
 .hl{background:linear-gradient(transparent 45%,#facd3c 45%);color:#141e50;font-weight:800;padding:0 2px}
 .blank{color:var(--red);font-weight:700}
-.mucut{border:1.5px solid var(--line);border-radius:12px;padding:8px 10px 10px;margin-top:8px}.mucut div{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub)}.mucut button{border:1.5px solid var(--red);background:var(--bg);color:var(--red);border-radius:999px;font:inherit;font-weight:700;cursor:pointer;padding:5px 12px}.mucut textarea{min-height:58px}
+.mucut{border:1.5px solid var(--line);border-radius:12px;padding:8px 10px 10px;margin-top:8px}.mucut div{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub)}.mucut button{border:0;background:var(--redbg);color:var(--red);border-radius:999px;font:inherit;font-weight:700;cursor:pointer;padding:5px 12px}.mucut textarea{min-height:58px}
 .chk{display:grid;gap:4px;font-size:14px;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
 .chk .bad{color:var(--red);font-weight:700}
 .copy{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:12px;font:14.5px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-wrap:anywhere;margin:0}
@@ -84,9 +85,9 @@ textarea{min-height:70px;resize:vertical}
 .addbox{border:2px dashed var(--line);border-radius:18px;padding:14px;margin-bottom:12px}.addbox h3{margin:0 0 4px;font:400 18px Jua,sans-serif}
 .addbox input{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:8px}
 .who-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}
-.who-tabs button{border:1.5px solid var(--edge);background:var(--bg);color:var(--ink);border-radius:14px;min-height:52px;padding:6px;font:400 18px Jua,sans-serif;cursor:pointer}
+.who-tabs button{border:0;background:var(--soft);color:var(--ink);border-radius:14px;min-height:52px;padding:6px;font:400 18px Jua,sans-serif;cursor:pointer}
 .who-tabs button small{display:block;font:13px/1.3 -apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
-.who-tabs button[aria-selected=true]{border-color:var(--yel);background:var(--yel);color:#141e50}
+.who-tabs button[aria-selected=true]{background:var(--yel);color:#141e50}
 .picks label{display:flex;gap:10px;align-items:center;padding:8px 0;font-size:15px;cursor:pointer}.picks input{width:22px;height:22px;accent-color:#141e50}
 .warns{color:var(--red);font-size:13px;font-weight:700;margin-top:4px}
 .warnbox{border:2px solid var(--red);border-radius:14px;padding:9px 14px;margin:0 0 10px;color:var(--red);font-size:14px;font-weight:700}
@@ -95,16 +96,16 @@ textarea{min-height:70px;resize:vertical}
 input[type=date],select{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
 .shot{display:block;max-width:100%;max-height:340px;border-radius:12px;border:1px solid var(--line);margin-top:8px;background:var(--line)}
 .ref{display:inline-block;font-size:12px;font-weight:700;color:var(--red);margin-top:4px}
-.filebtn{position:relative;text-align:center}.filebtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 12px}.filebtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}.filebtn:focus-within{outline:3px solid var(--yel);outline-offset:2px}
+.filebtn{position:relative;text-align:center}.filebtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.filebtn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}.filebtn:focus-within{outline:3px solid var(--yel);outline-offset:2px}
 .days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.days label{font-size:12.5px;font-weight:700}.days input[type=date]{padding:8px 4px;font-size:13.5px}
 .cmt{border-top:1px solid var(--line);padding:10px 0}.cmt b{font:400 16px Jua,sans-serif}.cmt small{color:var(--sub);margin-left:6px}.cmt p{margin:4px 0 0;white-space:pre-wrap;font-size:14.5px;overflow-wrap:anywhere}
-.cmt button:not(.btn){border:1.5px solid var(--edge);background:var(--bg);color:var(--ink);border-radius:999px;font:inherit;font-size:13px;font-weight:700;line-height:1.2;padding:8px 13px;float:right;cursor:pointer}
+.cmt button:not(.btn){border:0;background:var(--soft);color:var(--ink);border-radius:999px;font:inherit;font-size:13px;font-weight:700;line-height:1.2;padding:8px 13px;float:right;cursor:pointer}
 .cmt.on{background:var(--yelbg);border-radius:12px;padding:10px;border-top:0}.cmt.on button[data-adopt],.cmt.on button[data-iadopt]{background:var(--yel);border-color:var(--yel);color:#141e50}
-.cmt button.del:not(.btn){margin-right:6px;color:var(--red);border-color:var(--red)}
+.cmt button.del:not(.btn){margin-right:6px;color:var(--red);background:var(--redbg)}
 dialog{width:min(320px,90vw);border:0;border-radius:18px;padding:18px;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgba(0,0,0,.5)}dialog p{margin:0 0 8px;overflow-wrap:anywhere}
 .todo{border:2px solid var(--ink);border-radius:14px;padding:9px 14px;margin:0 0 10px;font-size:14.5px}.todo b{font:400 16px Jua,sans-serif;display:block}
-.folders{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}.folders .btn{margin-top:0;font-size:16px}.folders a.btn::after{display:none}
-.thumbrow{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}.thumbrow img,.thumbrow .noimg{width:88px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:var(--line);display:grid;place-items:center;font-size:11px;color:var(--sub);text-align:center}
+.folders{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin-top:10px}.folders .btn{margin-top:0;padding:10px 4px;font-size:14.5px}.folders a.btn::after{display:none}
+.thumbrow{display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;align-items:start;margin-top:16px}.thumbrow img,.thumbrow .noimg{width:88px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:var(--line);display:grid;place-items:center;font-size:11px;color:var(--sub);text-align:center}
 details.card summary{cursor:pointer;font:400 18px/1.3 Jua,sans-serif}details.card p{margin:8px 0 0;font-size:14.5px;overflow-wrap:anywhere;white-space:pre-wrap}
 .read{font-size:12px;font-weight:700;color:var(--blue);margin-left:6px}
 .ring b{align-content:center;line-height:1.1}.ring small{font-size:10.5px;color:var(--sub)}
@@ -117,18 +118,18 @@ details.fold>summary{cursor:pointer;font:400 18px/1.3 Jua,sans-serif}details.fol
 .pickd{display:inline-block;font-size:12px;font-weight:700;background:var(--yel);color:#141e50;border-radius:999px;padding:1px 9px;margin-right:6px}
 .rev{border-top:1px dashed var(--line);margin-top:10px;padding-top:8px;font-size:13.5px}.cmt.on .rev{border-color:var(--sub)}
 .rev .ok{color:var(--ok);font-weight:700}.rev .memo{background:var(--yelbg);border-radius:10px;padding:7px 10px;margin-top:6px;overflow-wrap:anywhere}.rev .memo.old{background:none;border:1px solid var(--line);color:var(--sub)}
-.rev .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:flex-start}.rev .acts>button:not(.btn),.rev .acts summary,.rev .acts details button:not(.btn){float:none;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:999px;font:inherit;font-size:15px;font-weight:700;line-height:1.3;padding:9px 18px;cursor:pointer;list-style:none}.rev .acts>button[data-ok]:not(.btn){background:var(--navy);border-color:var(--navy);color:var(--onnavy)}.rev summary::-webkit-details-marker{display:none}
-.rev details[open]{flex:1 1 100%}.rev details button{margin-top:6px}
+.rev .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:flex-start}.rev .acts>button:not(.btn),.rev .acts summary,.rev .acts details button:not(.btn){float:none;display:block;width:100%;border:0;background:var(--soft);color:var(--ink);border-radius:12px;font:700 15px/1.3 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;text-align:center;padding:12px 14px;cursor:pointer;list-style:none}.rev .acts>*{flex:1 1 0}.rev .acts>button[data-ok]:not(.btn){background:var(--navy);color:var(--onnavy)}.rev .acts details button[data-fix]:not(.btn){background:var(--navy);color:var(--onnavy)}.rev summary::-webkit-details-marker{display:none}
+.rev details[open]{flex:1 1 100%}.rev details button{margin-top:8px}
 .vid{display:block;width:100%;aspect-ratio:9/16;max-height:60vh;border:0;border-radius:12px;background:var(--line)}
 .sndwarn{color:var(--red);font-size:13.5px;font-weight:700;margin:8px 0 0}
 input.t{display:block;width:100%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 12px;font:inherit;font-size:16px;margin-top:6px}
 .camp{height:100%}.cards{display:grid;gap:10px}.camp{margin-bottom:0}
 @media (min-width:900px){.wrap{max-width:1080px}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}.addbox{max-width:560px}}
-#studio .btn{float:none;font:400 16px Jua,sans-serif}
-:is(.fold,.group,details.card,#addFold)>summary{position:relative;list-style:none;padding:4px 84px 4px 0;min-height:36px}:is(.fold,.group,details.card,#addFold)>summary::-webkit-details-marker{display:none}
-:is(.fold,.group,details.card,#addFold)>summary::after{content:"펼치기 ▾";content:"펼치기 ▾"/"";position:absolute;right:0;top:2px;border:1.5px solid var(--edge);background:var(--bg);color:var(--ink);border-radius:999px;font:700 13px/1.3 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;padding:5px 11px}
-:is(.fold,.group,details.card,#addFold)[open]>summary::after{content:"접기 ▴";content:"접기 ▴"/""}
+:is(.fold,.group,details.card,#addFold)>summary{position:relative;list-style:none;padding:5px 44px 4px 0;min-height:32px}:is(.fold,.group,details.card,#addFold)>summary::-webkit-details-marker{display:none}
+:is(.fold,.group,details.card,#addFold)>summary::before{content:"";position:absolute;right:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--soft)}
+:is(.fold,.group,details.card,#addFold)>summary::after{content:"";position:absolute;right:12px;top:10px;width:8px;height:8px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}:is(.fold,.group,details.card,#addFold)[open]>summary::after{top:14px;transform:rotate(225deg)}
 .card summary.hint{display:inline-block;text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:700;padding:6px 0}
+#studio .hint+.cmt{margin-top:12px}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 </style></head><body>
 <div class="wrap">
@@ -204,7 +205,7 @@ function assets(c){
  const f=[['캠페인 폴더',folder(c.drive_root)],['촬영',folder(c.drive_shoot)],['완성',folder(c.drive_done)]].filter(x=>x[1]);
  const file=fileLink(c.thumb_url);
  return `<details class="card fold" id="assets"><summary>썸네일 · 폴더${c.thumb?'':' <span class="hint">썸네일 없음</span>'}</summary>${f.length?`<div class="folders">${f.map(x=>`<a class="btn line" href="${esc(x[1])}" target="_blank" rel="noopener">${x[0]}</a>`).join('')}</div>`:''}
- <div class="thumbrow">${c.thumb?`<a target="_blank" rel="noopener"><img data-path="${esc(c.thumb)}" alt="썸네일"></a>`:'<div class="noimg">썸네일<br>없음</div>'}<div><b style="font:400 18px Jua,sans-serif">썸네일</b><p class="hint">두 버전 모두 맨 앞에 이 그림을 써요.</p>${file?`<a class="btn line" href="${esc(file)}" target="_blank" rel="noopener">드라이브 파일 열기</a>`:''}${fileIn('thFile',c.thumb?'다른 그림으로 바꾸기':'썸네일 그림 고르기')}<button class="btn" id="thBtn" hidden>이 그림으로 저장</button></div></div>${c.thumb?review('thumb','thumb',c.thumb):''}</details>`;
+ <div class="thumbrow">${c.thumb?`<a target="_blank" rel="noopener"><img data-path="${esc(c.thumb)}" alt="썸네일"></a>`:'<div class="noimg">썸네일<br>없음</div>'}<div><b style="font:400 18px Jua,sans-serif">썸네일</b><p class="hint">두 버전 모두 맨 앞에 이 그림을 써요.</p>${file?`<a class="btn line" href="${esc(file)}" target="_blank" rel="noopener">드라이브 파일 열기</a>`:''}${fileIn('thFile',c.thumb?'썸네일 바꾸기':'썸네일 그림 고르기')}<button class="btn" id="thBtn" hidden>이 그림으로 저장</button></div></div>${c.thumb?review('thumb','thumb',c.thumb):''}</details>`;
 }
 function terms(c){
  if(c.status==='new')return '';
@@ -499,7 +500,7 @@ const doneTag=(c,m)=>newTag(fresh(c,'done-'+m),true);
 const capName=w=>w.content_id?'가져온 글':'설명글';
 function capBody(c,m){
  const w=work(c,m);
- return w.caption?`<pre class="copy" style="margin-top:10px">${esc(w.caption)}</pre><button class="btn line" data-copy="${m}">설명글 복사</button>${c.status==='end'?'':`<button class="btn line bad" data-capdel="${m}">${capName(w)} 지우기</button>`}${review('caption',m,w.caption)}`:'<p class="hint">설명글이 아직 없어요</p>';
+ return w.caption?`<pre class="copy" style="margin-top:10px">${esc(w.caption)}</pre><div class="btns"><button class="btn line" data-copy="${m}">설명글 복사</button>${c.status==='end'?'':`<button class="btn line bad" data-capdel="${m}" aria-label="${capName(w)} 지우기">지우기</button>`}</div>${review('caption',m,w.caption)}`:'<p class="hint">설명글이 아직 없어요</p>';
 }
 function compare(c){
  const p=picked(c);
