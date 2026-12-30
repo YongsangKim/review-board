@@ -703,6 +703,7 @@ async function showPics(){
 }
 async function showImg(){
  const im=$('contiImg'),path=cur&&work(cur,maker).conti_img;if(!im||!path)return;
+ if(repoImg(path)){im.src=path;return}
  const {data}=await sb.storage.from('rv').createSignedUrl(path,3600);
  if(data?.signedUrl)im.src=data.signedUrl;else im.remove();
 }
