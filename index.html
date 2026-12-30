@@ -571,8 +571,7 @@ function guideCard(c){
  const n=cmts.filter(x=>x.campaign_id===c.id).length;
  return `<div class="card"><h3>촬영 목록 의논하기 · ${shots.length}컷</h3><p class="hint" style="margin:0 0 6px">무엇을 찍을지 먼저 정해요. 확정하면 촬영 가이드가 열려요.</p>
  ${shots.map((x,i)=>`<div class="row"><span class="no">${i+1}</span><div><b>${esc(x[0])}</b>${x[1]?`<div class="hint" style="margin:0">${esc(x[1])}</div>`:''}</div></div>`).join('')}
- <button class="btn line" data-jump="talk">바꿀 컷이 있으면 의견 남기기${n?` (${n})`:''}</button><button class="btn sec" id="okBtn">이 목록으로 확정</button></div>
- ${all.length||got.some(Boolean)?`<details class="card fold" id="gPrev"><summary>가이드 미리 보기 <span class="hint">그림 ${all.length}개${newTag([...fresh(c,'guide-claude'),...fresh(c,'guide-muse')])}</span></summary>${guide}</details>`:''}`;
+ <button class="btn line" data-jump="talk">바꿀 컷이 있으면 의견 남기기${n?` (${n})`:''}</button><button class="btn sec" id="okBtn">이 목록으로 확정</button>${all.length?`<p class="hint">올라온 가이드 그림 ${all.length}개는 확정하면 보여요.</p>`:''}</div>`;
 }
 async function upload1(file){
  if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error('JPG·PNG·WEBP 그림만 올릴 수 있어요');
@@ -740,7 +739,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.id)return open(b.dataset.id);
  if(!cur)return;
  if(b.dataset.v!==undefined){view=+b.dataset.v;draw();return goTo('.steps')}
- if(b.dataset.jump){const [k,m]=b.dataset.jump.split('-');if(k!=='talk'){view={guide:0,conti:1,done:2}[k];if(k==='guide')gtab=m;else{maker=m;cmp=false}}keep(draw);if(k==='guide'&&$('gPrev'))$('gPrev').open=true;return goTo(`[data-sec="${b.dataset.jump}"]`)}
+ if(b.dataset.jump){const [k,m]=b.dataset.jump.split('-');if(k!=='talk'){view={guide:0,conti:1,done:2}[k];if(k==='guide')gtab=m;else{maker=m;cmp=false}}keep(draw);return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
  if(b.dataset.gopick){view=2;cmp=lanes(cur).length>1;if(picked(cur))maker=picked(cur).m;else if(lanes(cur).length)maker=lanes(cur)[0];keep(draw);return goTo('.steps')}
  if(b.dataset.ok&&b.dataset.ok.startsWith('rv_'))return addReview(b.dataset.ok,'ok',b);
  if(b.dataset.fix)return addReview(b.dataset.fix,'fix',b);
