@@ -186,7 +186,8 @@ const work=(c,m)=>works[c.id+'|'+m]||{status:'wait'};
 const SHIP={wait:'발송 전',way:'배송 중',got:'받았음'};
 const ship=c=>{const x=c.rules?.ship||{};return {...x,s:SHIP[x.s]?x.s:'wait'}};
 const shipOn=c=>!draft(c)&&['new','wait'].includes(c.status)&&work(c,lead(c)).status==='wait';
-const shipTag=c=>{const x=ship(c).s;return shipOn(c)?`<span class="tag ${{way:'s-check',got:'s-end'}[x]||'s-wait'}">${SHIP[x]}</span>`:''};
+// 「받았음」은 받고 아직 시작하지 않은 카드에만 보인다. 촬영 목록을 확정하면 시작한 것으로 보고 뺀다.
+const shipTag=c=>{const x=ship(c).s;return shipOn(c)&&!(x==='got'&&c.shots_ok)?`<span class="tag ${{way:'s-check',got:'s-end'}[x]||'s-wait'}">${SHIP[x]}</span>`:''};
 const noItem=c=>shipOn(c)&&ship(c).s!=='got';
 const shipLate=c=>{const n=daysLeft(c.due);return noItem(c)&&n!==null&&n>=0&&n<=(ship(c).s==='way'?3:7)};
 // 선정 탭: 제품 상태, 마감 날짜, 업체에 물어본 날.
