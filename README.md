@@ -11,7 +11,7 @@
 - 영상 길이는 `rv_works.checks` 에 `["영상 길이 28초", true]` 처럼 남기면 완성 화면의 검사에 나온다.
 - **다섯 단계**: 선정 → 기획 → 촬영 → 영상(글) → 올리기. `rules.ship.s` 가 `wait`(발송 전)인 카드는 아직 기획하지 않는다(촬영 목록·가이드·콘티를 만들지 않음). `way` 나 `got` 이 되면 촬영 목록을 만든다.
 - **제품 배송**: `rv_campaigns.rules.ship` = `{s, at, asked}`. `s` 는 `wait`(발송 전)·`way`(배송 중)·`got`(받았음). 사람이 누르는 칸이니 `rules` 를 고칠 때 지우지 않는다.
-- **담당제**: 글과 영상은 담당 한 명만 만든다. 기본은 클로드이고, 카드에서 바꾸면 `rv_campaigns.rules.lead` 에 `claude`·`muse` 로 남는다(`rules` 를 고칠 때 지우지 않는다). 담당의 `rv_works` 줄에만 쓴다. 다른 쪽 줄은 「예전 버전」으로 보이기만 한다. 촬영 가이드 그림은 뮤즈가 맡는다. 사람이 「좋아요」를 누르면 `pick` 이 정해진다.
+- **담당제**: 글과 영상은 담당 한 명만 만든다. 기본은 클로드이고, 카드에서 바꾸면 `rv_campaigns.rules.lead` 에 `claude`·`muse` 로 남는다(`rules` 를 고칠 때 지우지 않는다). 담당의 `rv_works` 줄에만 쓴다. 다른 쪽 줄은 「예전 버전」으로 보이기만 한다. 촬영 가이드 그림은 뮤즈가 맡는다. 사람이 「확정」을 누르면 `pick` 이 정해진다.
 
 뮤즈가 자기 계정으로 로그인한다면 한 번 실행:
 `insert into rv_people (email, name, kind) values ('뮤즈 로그인 이메일', '뮤즈', 'ai') on conflict (email) do update set name = excluded.name, kind = 'ai';`

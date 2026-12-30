@@ -212,7 +212,7 @@ function todo(c){
  if(shipLate(c)){if(ship(c).s==='way')t.unshift('사람 · 택배 위치 확인하기');else if(!ship(c).asked)t.unshift('사람 · 제품 보냈는지 업체에 물어보기')}
  if(['new','hold','end'].includes(c.status))return t;
  for(const m of Object.keys(MK)){const n=openFixes(c,m).length;if(n)t.push(`${MK[m]} · 「고쳐 주세요」 메모 ${n}개 반영하기`)}
- const left=unchecked(c);if(left.length)t.unshift('사람 · '+left.join('·')+' 확인하기');
+ const left=unchecked(c);if(left.length)t.unshift('사람 · '+left.join('·')+' 확정하기');
  return t;
 }
 function baseTodo(c){
@@ -225,8 +225,8 @@ function baseTodo(c){
  if(c.status==='wait'&&work(c,lead(c)).status==='wait')return !c.shots_ok?['사람 · 촬영 목록 의논하고 확정하기',...come]:[...(ideas.some(x=>x.campaign_id===c.id&&x.maker==='muse')?[]:['뮤즈 · 촬영 가이드 그림 만들기']),...come,...noItem(c)?[]:['사람 · 촬영해서 드라이브에 올리고 「올렸어요」 누르기']];
  const p=picked(c),m=lead(c),w=work(c,m),fixing=openFixes(c,m).some(x=>x[0]!=='guide');
  if(p)return fixing?[]:['사람 · '+job(c)+' 올리고 「업로드 완료」 누르기'];
- if(isPhoto(c))return !w.caption?[MK[m]+' · 글 쓰기']:fixing?[]:['사람 · 글 보고 「좋아요」 누르기'];
- if(w.status==='done'&&videos(c,m).length)return fixing?[]:['사람 · 영상 보고 「좋아요」 누르기'];
+ if(isPhoto(c))return !w.caption?[MK[m]+' · 글 쓰기']:fixing?[]:['사람 · 글 보고 확정하기'];
+ if(w.status==='done'&&videos(c,m).length)return fixing?[]:['사람 · 영상 보고 확정하기'];
  if(m==='muse')return [w.status==='fix'?'뮤즈 · 수정 메모 반영':w.status==='conti'?(w.conti_ok_at?'뮤즈 · 영상 만들기':'사람 · 뮤즈 콘티 보고 확정하기'):w.status==='done'?'뮤즈 · 영상 등록하기':'뮤즈 · 콘티 입력'];
  return [{check:'사람 · 콘티(영상 순서·자막) 보고 확정하기',fix:'클로드 · 콘티 고치기',make:'클로드 · 영상 만들기',done:'클로드 · 영상 등록하기'}[w.status]||'클로드 · 콘티 만들기'];
 }
@@ -328,23 +328,24 @@ function unchecked(c){
  const w=work(c,p.m);
  return [...(p.text?[]:[['최종 영상','video',p.url,p.url]]),[p.text?'글':'설명글','caption',p.m,w.caption]].filter(x=>x[3]&&!lastRev(c,x[1],x[2],x[3])).map(x=>x[0]);
 }
-// 「좋아요」 = 확인 기록 + 올릴 것으로 정하기(pick). 끝난 카드의 pick 은 바꾸지 않는다.
+// 「확정」 = 확인 기록 + 올릴 것으로 정하기(pick). 끝난 카드의 pick 은 바꾸지 않는다.
 const pickFor=(c,kind,ref)=>c.status==='end'?'':isPhoto(c)?(kind==='caption'&&ref===lead(c)?'text:'+ref:''):kind==='video'?ref:'';
+const okName=(c,kind)=>(kind==='video'?'영상':isPhoto(c)?'글':'설명글')+' 확정';
 const needPick=(c,kind,ref)=>{const p=pickFor(c,kind,ref);return !!p&&c.pick!==p};
 function review(kind,ref,body){
  if(!flow)return '';
  const l=revs(cur,kind,ref),now=lastRev(cur,kind,ref,body),id='rv_'+kind+'_'+ref;
  items[id]={kind,ref:String(ref),body};
  const memos=l.filter(r=>r.state==='fix').map(r=>`<div class="memo${r===now?'':' old'}"><b>고쳐 주세요</b> · ${esc(r.memo)}<br><small>${esc(r.by_name)} · ${when(r.created_at)}${r===now?' · 아직 안 고침':r.body===body?'':' · 이 뒤에 내용이 바뀜'}</small></div>`).join('');
- const state=now?.state==='ok'?`<div class="ok">✓ 확인함 · ${when(now.created_at)} · ${esc(now.by_name)}</div>`:!now&&l.length?'<div><b>메모나 확인 뒤에 내용이 바뀌었어요.</b> 다시 확인해 주세요</div>':'';
- const act=mine()?.kind==='ai'?'':`<div class="acts">${now?.state==='ok'&&!needPick(cur,kind,ref)?'':`<button data-ok="${esc(id)}">${kind==='guide'?'확인':'좋아요'}</button>`}<details id="d_${esc(id)}"><summary>고쳐 주세요</summary><input type="text" class="t" id="m_${esc(id)}" maxlength="300" aria-label="고칠 점 한 줄" placeholder="고칠 점 한 줄"><button data-fix="${esc(id)}">메모 남기기</button></details></div>`;
+ const state=now?.state==='ok'?`<div class="ok">✓ ${kind==='guide'?'확인함':'확정함'} · ${when(now.created_at)} · ${esc(now.by_name)}</div>`:!now&&l.length?'<div><b>메모나 확인 뒤에 내용이 바뀌었어요.</b> 다시 확인해 주세요</div>':'';
+ const act=mine()?.kind==='ai'?'':`<div class="acts">${now?.state==='ok'&&!needPick(cur,kind,ref)?'':`<button data-ok="${esc(id)}">${kind==='guide'?'확인':okName(cur,kind)}</button>`}<details id="d_${esc(id)}"><summary>고쳐 주세요</summary><input type="text" class="t" id="m_${esc(id)}" maxlength="300" aria-label="고칠 점 한 줄" placeholder="고칠 점 한 줄"><button data-fix="${esc(id)}">메모 남기기</button></details></div>`;
  return `<div class="rev">${state}${memos}${act}</div>`;
 }
 async function addReview(id,state,b){
  const c=cur,it=items[id],pick=state==='ok'&&needPick(c,it.kind,it.ref)?pickFor(c,it.kind,it.ref):'',memo=state==='fix'?$('m_'+id).value.trim():'';
  if(state==='fix'&&!memo)return toast('고칠 점을 한 줄 적어 주세요');
  if(state==='ok'){
-  if(it.kind==='video'&&work(c,lead(c)).sound?.commercial==='no'&&!await askDelete('소리가 상업용 불가로 적혀 있어요. 그래도 이 영상을 올릴까요?','그래도 좋아요'))return;
+  if(it.kind==='video'&&work(c,lead(c)).sound?.commercial==='no'&&!await askDelete('소리가 상업용 불가로 적혀 있어요. 그래도 이 영상을 올릴까요?','그래도 확정'))return;
   const last=lastRev(cur,it.kind,it.ref,it.body),left=it.kind==='caption'?lintRows(cur,it.body).filter(x=>x[0]===0).map(x=>x[1]):[];
   if(last?.state==='fix')left.push('안 고친 메모 「'+last.memo+'」');
   if(left.length&&!await askDelete('아직 고칠 곳이 있어요.\n'+left.map(x=>'· '+x).join('\n')+'\n그래도 확인할까요?','그래도 확인'))return;
@@ -359,7 +360,7 @@ async function addReview(id,state,b){
  if(pick&&cur===c&&!await save({pick})){keep(draw);return}
  if(it.kind==='caption')await loadStudio();
  if(memo){$('m_'+id).value='';$('d_'+id).open=false}
- toast(memo?'메모를 남겼어요 · AI가 다음에 읽고 고쳐요':pick?'좋아요! 이제 「올리기」에서 올려 주세요':'확인했다고 남겼어요');keep(cur?draw:home);
+ toast(memo?'메모를 남겼어요 · AI가 다음에 읽고 고쳐요':pick?'확정했어요 · 이제 「올리기」에서 올려 주세요':'확인했다고 남겼어요');keep(cur?draw:home);
 }
 async function loadFlow(){
  const [p,s,r]=await Promise.all([sb.from('rv_people').select('*'),sb.from('rv_seen').select('*'),sb.from('rv_reviews').select('*').order('id',{ascending:true})]);
@@ -503,7 +504,7 @@ function videos(c,m){
 const allVideos=c=>Object.keys(MK).flatMap(m=>videos(c,m));
 const vname=v=>MK[v.m]+(v.name?' '+v.name:'');
 const driveId=u=>(String(u).match(/\/file\/d\/([\w-]+)/)||[])[1];
-// 미리보기 + 드라이브 링크 + 「좋아요/고쳐 주세요」. sound 면 소리 상업용 경고까지.
+// 미리보기 + 드라이브 링크 + 「확정/고쳐 주세요」. sound 면 소리 상업용 경고까지.
 function videoBox(c,v,sound){
  const id=driveId(v.url),on=picked(c)?.url===v.url;
  return `${id?`<iframe class="vid" loading="lazy" src="https://drive.google.com/file/d/${id}/preview" title="${esc(vname(v))} 미리보기" allow="autoplay; fullscreen" allowfullscreen></iframe>`:''}
@@ -764,15 +765,15 @@ function done(c){
 function upload(c){
  const v=videos(c,lead(c)),end=c.status==='end',p=picked(c);
  const photo=isPhoto(c);
- if(photo&&!p&&!end)return `<div class="card done-box"><b>글을 보고 「좋아요」를 먼저 눌러 주세요</b><button class="btn" data-v="1">글 보러 가기</button></div>`;
+ if(photo&&!p&&!end)return `<div class="card done-box"><b>글을 먼저 확정해 주세요</b><button class="btn" data-v="1">글 보러 가기</button></div>`;
  if(!photo&&!v.length&&!end)return `<div class="card done-box"><b>아직 올릴 영상이 없어요</b></div>`;
  const ug=arr(c.up_got),left=unchecked(c),by=p?vname(p):MK[c.posted_maker]?MK[c.posted_maker]+' 버전':'';
- return (photo?(p?`<div class="card"><h3>올릴 글 · ${MK[p.m]}</h3>${chkBox([postLen(c,work(c,p.m).caption),...lintRows(c,work(c,p.m).caption)])}${capBody(c,p.m)}<button class="btn line" data-v="1">글 고치러 가기</button></div>${c.drive_shoot?`<div class="card"><h3>올릴 사진</h3><a class="btn line" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열기</a></div>`:''}`:''):`<div class="card"><h3>올릴 영상 · ${by?esc(by):'아직 「좋아요」 전이에요'}</h3>${p?videoBox(c,p,false)+soundWarn(work(c,p.m)):''}
- ${v.length&&!end?`<button class="btn ${p?'line':''}" data-v="1">${p?'영상 다시 보기':'영상 보고 「좋아요」 누르기'}</button>`:''}</div>
+ return (photo?(p?`<div class="card"><h3>올릴 글 · ${MK[p.m]}</h3>${chkBox([postLen(c,work(c,p.m).caption),...lintRows(c,work(c,p.m).caption)])}${capBody(c,p.m)}<button class="btn line" data-v="1">글 고치러 가기</button></div>${c.drive_shoot?`<div class="card"><h3>올릴 사진</h3><a class="btn line" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열기</a></div>`:''}`:''):`<div class="card"><h3>올릴 영상 · ${by?esc(by):'아직 확정 전이에요'}</h3>${p?videoBox(c,p,false)+soundWarn(work(c,p.m)):''}
+ ${v.length&&!end?`<button class="btn ${p?'line':''}" data-v="1">${p?'영상 다시 보기':'영상 보고 확정하러 가기'}</button>`:''}</div>
  ${p?captionCard(c,p.m):''}`)+`${arr(c.upload).length?`<div class="card"><h3>올리기 체크</h3>${arr(c.upload).map((x,i)=>`<div class="row${ug[i]?' done':''}"><input type="checkbox" id="u${i}" data-u="${i}" ${ug[i]?'checked':''}><label for="u${i}">${esc(x)}</label></div>`).join('')}</div>`:''}
  <div class="card"><label for="url" style="font-weight:700;font-size:15px">올린 주소 (필수)</label><input type="url" id="url" placeholder="https://" value="${esc(c.posted_url)}">
  <label for="pdate" style="display:block;margin-top:10px;font-weight:700;font-size:15px">게시일 (필수)</label><input type="date" id="pdate" value="${esc(c.posted_at||(end?'':ymd()))}">
- ${end&&!c.posted_at?'<p class="sndwarn">! 게시일이 비어 있어요</p>':''}${left.length?`<p class="sndwarn">! 아직 확인 안 함: ${left.join(', ')}</p>`:''}
+ ${end&&!c.posted_at?'<p class="sndwarn">! 게시일이 비어 있어요</p>':''}${left.length?`<p class="sndwarn">! 아직 확정 안 함: ${left.join(', ')}</p>`:''}
  <button class="btn" id="endBtn">${end?'고쳐 저장':'업로드 완료로 바꾸기'}</button>
  ${web(c.posted_url)?`<a class="btn line" href="${esc(web(c.posted_url))}" target="_blank" rel="noopener">올린 게시물 보기</a>`:''}</div>`;
 }
@@ -1004,8 +1005,8 @@ document.addEventListener('click',async e=>{
  if(b.id==='delBtn'){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='한 번 더 누르면 지워요';return}const {error}=await sb.from('rv_campaigns').delete().eq('id',cur.id);if(error)return toast('지우지 못했어요 · '+error.message);toast('지웠어요');cur=null;return load()}
  if(b.id==='endBtn'){
   const p=picked(cur),m=p?.m||cur.posted_maker,url=goodUrl($('url').value),date=$('pdate').value;
-  if(isPhoto(cur)&&!m)return toast('「글」에서 「좋아요」를 먼저 눌러 주세요');
-  if(!m&&videos(cur,lead(cur)).length)return toast('「영상」 탭에서 「좋아요」를 먼저 눌러 주세요');
+  if(isPhoto(cur)&&!m)return toast('「글」에서 글을 먼저 확정해 주세요');
+  if(!m&&videos(cur,lead(cur)).length)return toast('「영상」 탭에서 영상을 먼저 확정해 주세요');
   if(!url){$('url').focus();return toast('올린 주소를 정확히 넣어 주세요')}
   if(!date){$('pdate').focus();return toast('게시일을 넣어 주세요')}
   b.disabled=true;if(await save({posted_url:url,posted_at:date,posted_maker:m||'',status:'end',next_text:''},'수고했어요!')){view=3;return draw()}
