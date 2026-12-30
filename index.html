@@ -745,7 +745,7 @@ function done(c){
  const add=maker==='muse'?`<form class="addbox" id="museForm"><h3>뮤즈 영상 등록</h3><p class="hint" style="margin:0">드라이브 「완성/뮤즈」에 넣고, 파일의 「링크 복사」로 받은 주소를 붙여 넣으세요.</p>
  <input type="text" id="mvName" aria-label="버전 이름" placeholder="버전 이름 (예: v12)"><input type="url" id="mvUrl" aria-label="드라이브 파일 주소" placeholder="https://drive.google.com/file/d/…"><input type="text" id="mvLen" inputmode="decimal" aria-label="영상 길이(초)" placeholder="영상 길이(초) · 클로드와 같이 검사해요">
  <textarea id="mvCap" aria-label="설명글" placeholder="설명글">${esc(w.caption)}</textarea><div id="mvLint">${lint(c,w.caption)}</div><button class="btn sec" id="mvBtn" type="submit">등록</button></form>`:'';
- return box+(w.caption||v.length?captionCard(c,maker):'')+add;
+ return box+(w.caption?captionCard(c,maker):'')+add;
 }
 function upload(c){
  const v=videos(c,lead(c)),end=c.status==='end',p=picked(c);
@@ -796,14 +796,11 @@ function studioCard(c){
  const l=drafts.filter(x=>x.campaign_id===c.id&&x.status!=='archived'),ban=noAi(c);
  // 제일 최근 초안과 클로드·뮤즈 칸으로 가져온 초안만 펼쳐 두고, 나머지는 「이전 초안」으로 접는다(지우지 않음).
  const used=x=>Object.keys(MK).some(m=>work(c,m).content_id===x.id),now=l.filter((x,i)=>!i||used(x)),old=l.filter(x=>!now.includes(x));
- const row=x=>{const t=csText(x),into=Object.keys(MK).filter(m=>work(c,m).content_id===x.id),stale=into.filter(m=>work(c,m).caption!==t),
-  // 블로그 글은 덮지 않는다: 이미 글이 있는 칸에는 가져오기 버튼을 보이지 않는다.
-  lanesIn=[lead(c)].filter(m=>isBlog(c)?!work(c,m).caption:!into.includes(m)||stale.includes(m)),full=isBlog(c)&&!lanesIn.length;
+ const row=x=>{const t=csText(x);
   return `<details class="cmt fold" id="cs_${esc(x.id)}"><summary style="font-size:16px">${esc(x.title)} <span class="ai">${CS[x.status]||esc(x.status)}</span></summary>
   <small style="margin-left:0">${when(x.created_at)}</small>${x.status==='fix'&&x.review_memo?`<p><b>고쳐 주세요</b> · ${esc(x.review_memo)}</p>`:''}
-  ${into.map(m=>stale.includes(m)?`<p class="sndwarn">! ${MK[m]} 칸에 있는 글과 달라요.${isBlog(c)?'':' 바뀐 글을 쓰려면 다시 가져오세요'}</p>`:`<p class="hint" style="font-weight:700">✓ ${MK[m]} 설명글로 가져옴</p>`).join('')}
-  ${t?`${isCsBlog(x)?'<p class="hint" style="font-weight:700">블로그 글</p>':''}${isPhoto(c)?chkBox([postLen(c,t),...lintRows(c,t)]):lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':lanesIn.map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${isPhoto(c)?'글로':'설명글로'} ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}${isBlog(c)&&!ban?`<button class="btn line" data-bvs="${esc(x.id)}">블로그처럼 보기</button>`:''}${full&&!ban?'<p class="hint">이미 글이 있어서 가져오기를 숨겼어요. 쓰려면 지금 글을 먼저 지워 주세요.</p>':''}`:'<p class="hint">설명글도 블로그 글도 없는 초안이에요.</p>'}
-  <a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a></details>`};
+  ${t?`${isCsBlog(x)?'<p class="hint" style="font-weight:700">블로그 글</p>':''}${isPhoto(c)?chkBox([postLen(c,t),...lintRows(c,t)]):lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre><div class="btns"><button class="btn sec" data-cscopy="${esc(x.id)}">${isPhoto(c)?'글':'설명글'} 복사</button>${isBlog(c)&&!ban?`<button class="btn line" data-bvs="${esc(x.id)}">블로그처럼 보기</button>`:''}<a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a></div>`:'<p class="hint">설명글도 블로그 글도 없는 초안이에요.</p><a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a>'}
+  </details>`};
  return `<div class="card" id="studio"><h3>Content Studio 초안</h3>
  ${ban?'<p class="hint">이 캠페인은 AI로 쓴 후기가 금지라 초안을 만들 수 없어요.</p>':`<a class="btn sec" id="csNew" href="${STUDIO}?campaign=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Content Studio로 초안 만들기</a><p class="hint">제품명·키워드·조건·금지 표현이 채워진 채로 열려요.</p>`}
  ${now.map(row).join('')||(ban?'':'<p class="hint">아직 만든 초안이 없어요.</p>')}
@@ -910,6 +907,7 @@ document.addEventListener('click',async e=>{
   if(cur===c){view=stepNo(c);return keep(draw)}return;
  }
  if(b.dataset.copy)return copy(work(cur,b.dataset.copy).caption);
+ if(b.dataset.cscopy){const x=drafts.find(v=>v.id===b.dataset.cscopy);return x&&copy(csText(x))}
  if(b.dataset.capdel)return clearCap(b.dataset.capdel,b);
  if(b.dataset.csin){
   const x=drafts.find(v=>v.id===b.dataset.csin),m=b.dataset.lane,old=work(cur,m).caption,caption=csText(x);
