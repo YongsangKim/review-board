@@ -187,6 +187,7 @@ const work=(c,m)=>works[c.id+'|'+m]||{status:'wait'};
 const SHIP={wait:'발송 전',way:'배송 중',got:'받았음'};
 const ship=c=>{const x=c.rules?.ship||{};return {...x,s:SHIP[x.s]?x.s:''}};
 const shipOn=c=>!draft(c)&&['new','wait'].includes(c.status)&&work(c,lead(c)).status==='wait';
+const shipTag=c=>{const x=ship(c).s;return shipOn(c)?`<span class="tag ${{way:'s-check',got:'s-end'}[x]||'s-wait'}">${SHIP[x]||'배송 확인 필요'}</span>`:''};
 const noItem=c=>shipOn(c)&&['wait','way'].includes(ship(c).s);
 const shipLate=c=>{const n=daysLeft(c.due);return noItem(c)&&n!==null&&n>=0&&n<=(ship(c).s==='way'?3:7)};
 // 선정 탭: 제품 상태, 마감 날짜, 업체에 물어본 날.
@@ -443,7 +444,7 @@ function campCard(c){
  const due=end?(c.posted_at?`<span class="tag s-end">게시 ${md(c.posted_at)}</span>`:'<span class="tag pick-none">게시일 없음</span>'):`<span class="tag dday">${dday(c.due)}</span>`;
  const ring=end?'<b>완료</b>':hold?'<b>보류</b>':draft(c)?'<b>준비</b>':`<b>${stepText(c,i,true)}</b>`;
  return `<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${end?100:hold||draft(c)?0:Math.round((stepsOf(c).findIndex(x=>x[0]===i)+1)/stepsOf(c).length*100)}">${ring}</span><span>
-  <div class="tags">${due}${newTag(n,true)}</div>
+  <div class="tags">${due}${shipTag(c)}${newTag(n,true)}</div>
   <div class="t">${esc(c.name)||'이름 없음'}</div>${end?(c.posted_maker?`<div class="d">${MK[c.posted_maker]||''} 버전</div>`:''):''}<div class="d">${esc([c.platform,listExtra(c)].filter(Boolean).join(' · '))}</div>${warns(c).map(x=>`<div class="warns">! ${esc(x)}</div>`).join('')}</span></button>`;
 }
 function home(){
