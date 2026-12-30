@@ -174,7 +174,7 @@ const lead=c=>c.status==='end'&&MK[c.posted_maker]?c.posted_maker:MK[c.rules?.le
 const other=m=>m==='claude'?'muse':'claude';
 const job=c=>isPhoto(c)?'글':'영상';
 const MK={claude:'클로드',muse:'뮤즈'};
-const GM=['muse','claude']; // 촬영 가이드 그림은 뮤즈가 맡는다
+const GM='muse'; // 촬영 가이드 그림은 뮤즈가 맡는다. 클로드가 그린 예전 그림은 DB 에만 두고 보이지 않는다.
 const MS={wait:'작업 전',conti:'콘티 중',fix:'수정 중',done:'완성'};
 const stepOf=s=>({new:0,wait:0,up:1,hold:0,check:1,fix:1,make:1,done:2,end:3})[s]??0;
 const $=i=>document.getElementById(i);
@@ -255,7 +255,7 @@ const stTag=c=>`<span class="tag ${st(c)[1]}">${st(c)[0]}</span>`;
 let GUIDES={};
 fetch('guides/index.json').then(r=>r.ok?r.json():{}).then(g=>{GUIDES=g;if(cur&&view===0)keep(draw)}).catch(()=>{});
 const when=t=>{const d=new Date(t);return isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-let studio=false,drafts=[],people=[],seen={},visit={},reviews=[],flow=false,ideas=[],gtab='muse',uid='',picking=false,cmts=[],list=[],works={},cur=null,view=0,maker='claude',me='';
+let studio=false,drafts=[],people=[],seen={},visit={},reviews=[],flow=false,ideas=[],uid='',picking=false,cmts=[],list=[],works={},cur=null,view=0,maker='claude',me='';
 const fileIn=(id,t='그림 고르기')=>`<label class="btn line filebtn"><span data-t="${t}">${t}</span><input type="file" id="${id}" aria-label="${t}" accept="image/jpeg,image/png,image/webp"></label>`;
 const fileName=f=>{if(f.id==='thFile')$('thBtn').hidden=!f.files.length;const e=f.closest('.filebtn')?.querySelector('span');if(e)e.textContent=f.files[0]?.name||e.dataset.t};
 const mine=()=>people.find(p=>p.email===me);
@@ -443,7 +443,7 @@ addEventListener('popstate',()=>{
  const id=urlC();
  if(id&&list.some(c=>c.id===id))show(id);else toList();
 });
-function show(id){cur=list.find(c=>c.id===id);visit={};view=stepNo(cur);maker=lead(cur);gtab='muse';draw();scrollTo(0,0)}
+function show(id){cur=list.find(c=>c.id===id);visit={};view=stepNo(cur);maker=lead(cur);draw();scrollTo(0,0)}
 function draw(){
  const c=cur,s=stepNo(c),got=arr(c.got),shots=arr(c.shots),photo=isPhoto(c),steps=stepsOf(c);
  if(photo&&view===2)view=1;
@@ -581,12 +581,12 @@ const canDel=x=>!x.owner||x.owner===uid;
 const linked=c=>arr(c.shots).some(x=>x[2]);
 // 가이드가 가리키는 컷의 지금 순서. 0 은 전체, -1 은 연결할 컷을 골라야 함.
 const cutPos=(c,x)=>!linked(c)?x.cut:x.cut_id?arr(c.shots).findIndex(s=>s[2]===x.cut_id)+1||-1:x.cut?-1:0;
-// 촬영 탭의 한 카드: 컷마다 체크 칸 + 설명 + 고른 작업자(gtab)의 그림. 확인·채택·연결은 접어 둔다.
+// 촬영 탭의 한 카드: 컷마다 체크 칸 + 설명 + 뮤즈가 그린 그림. 확인·채택·연결은 접어 둔다.
 // 촬영 가이드 상자를 접었는지 캠페인마다 이 기기에 기억한다.
 const guideShut=id=>{try{return localStorage.getItem('rv_shut_'+id)==='1'}catch{return false}};
 document.addEventListener('toggle',e=>{if(e.target.id==='guideBox'&&cur)try{localStorage.setItem('rv_shut_'+cur.id,e.target.open?'0':'1')}catch{}},true);
 function guideCard(c){
- const all=ideas.filter(x=>x.campaign_id===c.id),l=all.filter(x=>x.maker===gtab),shots=arr(c.shots),got=arr(c.got),sec='guide-'+gtab;
+ const l=ideas.filter(x=>x.campaign_id===c.id&&x.maker===GM),shots=arr(c.shots),got=arr(c.got),sec='guide-'+GM;
  const at=x=>{const n=cutPos(c,x);return n>shots.length?-1:n},of=n=>l.filter(x=>at(x)===n);
  const link=(x,n)=>!linked(c)?'':`<select data-link="${x.id}" aria-label="연결할 컷">${n<0?`<option value="">예전 ${x.cut}번 · 맞는 컷 고르기</option>`:''}<option value="0" ${n===0?'selected':''}>준비물 · 전체</option>${shots.map((s,i)=>`<option value="${i+1}" ${n===i+1?'selected':''}>${i+1}번 컷 · ${esc(s[0])}</option>`).join('')}</select>`;
  const one=(x,n)=>{
@@ -595,14 +595,13 @@ function guideCard(c){
   <details class="gdm" id="gd_${x.id}"><summary class="hint">이 그림 확인·고치기${mark}</summary><div class="cmt"><button data-iadopt="${x.id}">${x.picked?'채택 취소':'채택'}</button>${canDel(x)?`<button class="del" data-idel="${x.id}">삭제</button>`:''}${x.by_ai||!flow&&!x.owner?AI.replace('class="ai"','class="ai" style="margin-left:0"'):x.by_name?`<small style="margin-left:0">${esc(x.by_name)} 올림</small>`:''}<small>${when(x.content_at||x.created_at)}</small></div>${n<0||!linked(c)?'':`<label class="hint" style="display:block">연결된 컷 ${link(x,n)}</label>`}${review('guide',x.id,guideBody(x))}</details></div>`};
  const lost=of(-1);
  const talking=c.status==='wait'&&!c.shots_ok,guide=`<p class="hint" style="margin:0 0 10px">그림처럼 찍고 체크하세요 · ${isPhoto(c)?(isBlog(c)?'썸네일 1:1 · 본문 ':'')+'사진 · 세로 3:4(넓은 컷은 가로 4:3) · 휴대폰 카메라 비율 「4:3」':`영상 · 세로 9:16 · 컷마다 ${GUIDES[c.id]?'7~10':'5~10'}초`} · 필터 없이</p>
- ${gtab==='muse'?'':'<p class="hint" style="font-weight:700">클로드가 그린 예전 그림이에요</p>'}<div data-sec="${sec}">
+ <div data-sec="${sec}">
  ${l.some(x=>x.img)?'<span class="ref">그림은 구도 참고용 · 실제 제품과 다름</span>':''}
  ${of(0).length?`<div class="shotcut"><b class="prep">준비물 · 전체</b>${of(0).map(x=>one(x,0)).join('')}</div>`:''}
  ${shots.map((x,i)=>`<div class="shotcut"><div class="row${got[i]?' done':''}"><input type="checkbox" id="g${i}" data-g="${i}" ${got[i]?'checked':''}><label for="g${i}"><b>${i+1}. ${esc(x[0])}</b>${x[1]?`<small>${esc(x[1])}</small>`:''}</label></div>${of(i+1).map(v=>one(v,i+1)).join('')}</div>`).join('')}
  ${lost.length?`<div class="shotcut"><b class="prep" style="color:var(--red)">연결할 컷을 골라 주세요</b>${lost.map(x=>one(x,-1)).join('')}</div>`:''}</div>
  ${arr(GUIDES[c.id+'_extra']).map(t=>`<p class="hint">+ ${esc(t)}</p>`).join('')}
- ${gtab!=='muse'?'<button class="btn line" data-gtab="muse">뮤즈 그림으로 돌아가기</button>':all.some(x=>x.maker==='claude')?`<button class="btn line" data-gtab="claude">클로드가 그린 예전 그림 보기 (${all.filter(x=>x.maker==='claude').length})</button>`:''}
- <details class="fold" id="iFold" style="margin-top:12px"${gtab==='muse'?'':' hidden'}><summary>가이드 그림 올리기</summary>
+ <details class="fold" id="iFold" style="margin-top:12px"><summary>가이드 그림 올리기</summary>
  <select id="iCut" aria-label="컷"><option value="0">준비물 · 전체</option>${shots.map((x,i)=>`<option value="${i+1}">${i+1}번 컷 · ${esc(x[0])}</option>`).join('')}</select>
  <input type="text" class="t" id="iBody" aria-label="한 줄 설명" placeholder="한 줄 설명">${fileIn('iFile')}
  <button class="btn sec" id="ideaBtn">가이드 올리기</button></details>`;
@@ -610,7 +609,7 @@ function guideCard(c){
  const n=cmts.filter(x=>x.campaign_id===c.id).length;
  return `<div class="card"><h3>촬영 목록 의논하기 · ${shots.length}컷</h3><p class="hint" style="margin:0 0 6px">클로드와 뮤즈의 의견을 보고 무엇을 찍을지 정해요. 확정하면 뮤즈가 촬영 가이드를 그려요.</p>
  ${shots.map((x,i)=>`<div class="row"><span class="no">${i+1}</span><div><b>${esc(x[0])}</b>${x[1]?`<div class="hint" style="margin:0">${esc(x[1])}</div>`:''}</div></div>`).join('')}
- <button class="btn line" data-jump="talk">바꿀 컷이 있으면 의견 남기기${n?` (${n})`:''}</button><button class="btn sec" id="okBtn">이 목록으로 확정</button>${all.length?`<p class="hint">올라온 가이드 그림 ${all.length}개는 확정하면 보여요.</p>`:''}</div>`;
+ <button class="btn line" data-jump="talk">바꿀 컷이 있으면 의견 남기기${n?` (${n})`:''}</button><button class="btn sec" id="okBtn">이 목록으로 확정</button>${l.length?`<p class="hint">올라온 가이드 그림 ${l.length}개는 확정하면 보여요.</p>`:''}</div>`;
 }
 async function upload1(file){
  if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error('JPG·PNG·WEBP 그림만 올릴 수 있어요');
@@ -704,7 +703,7 @@ function blogView(c,text){
   if(t&&!title){title=t[1];continue}
   if(!l){flush();continue}
   if(p){
-   flush();const n=+p[2]||0,shot=arr(c.shots)[n-1],g=n&&GM.map(m=>ideas.find(x=>x.campaign_id===c.id&&x.maker===m&&x.img&&cutPos(c,x)===n)).find(Boolean),cap=(p[1]==='사진'?'사진':p[1])+' 자리'+(shot?' · '+n+'번 '+shot[0]:'');
+   flush();const n=+p[2]||0,shot=arr(c.shots)[n-1],g=n&&ideas.find(x=>x.campaign_id===c.id&&x.maker===GM&&x.img&&cutPos(c,x)===n),cap=(p[1]==='사진'?'사진':p[1])+' 자리'+(shot?' · '+n+'번 '+shot[0]:'');
    out.push(`<figure>${g?pic(g.img,cap):'<div class="ph">'+esc(cap)+'</div>'}${g?`<figcaption>${esc(cap)}</figcaption>`:''}</figure>`);continue;
   }
   if(/^#[^\s#]/.test(l)){flush();out.push(`<span class="tags">${esc(l)}</span>`);continue}
@@ -826,13 +825,12 @@ document.addEventListener('click',async e=>{
  if(b.dataset.bv)return blogView(cur,work(cur,b.dataset.bv).caption);
  if(b.dataset.bvs)return blogView(cur,csText(drafts.find(x=>x.id===b.dataset.bvs)));
  if(b.dataset.v!==undefined){view=+b.dataset.v;draw();return goTo('.steps')}
- if(b.dataset.jump){const [k,m]=b.dataset.jump.split('-');if(k!=='talk'){view={guide:0,conti:1,done:2}[k];if(k==='guide')gtab=m}keep(draw);if(k==='guide'&&$('guideBox'))$('guideBox').open=true;return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
+ if(b.dataset.jump){const [k]=b.dataset.jump.split('-');if(k!=='talk')view={guide:0,conti:1,done:2}[k];keep(draw);if(k==='guide'&&$('guideBox'))$('guideBox').open=true;return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
  if(b.dataset.ok&&b.dataset.ok.startsWith('rv_'))return addReview(b.dataset.ok,'ok',b);
  if(b.dataset.fix)return addReview(b.dataset.fix,'fix',b);
  if(b.id==='okBtn'){b.disabled=true;await save({shots_ok:ymd()},'촬영 목록을 확정했어요');return keep(draw)}
  if(b.id==='okOffBtn'){b.disabled=true;await save({shots_ok:null},'확정을 풀었어요');return keep(draw)}
  if(b.id==='dayBtn'){b.disabled=true;await save(Object.fromEntries(['day_shoot','day_ready','day_post'].map(k=>[k,$(k).value||null])),'일정을 저장했어요');return draw()}
- if(b.dataset.gtab){gtab=b.dataset.gtab;return keep(draw)}
  if(b.dataset.idel)return remove('rv_ideas',ideas,b.dataset.idel,b);
  if(b.dataset.cdel)return remove('rv_comments',cmts,b.dataset.cdel,b);
  if(b.dataset.iadopt){
@@ -847,7 +845,7 @@ document.addEventListener('click',async e=>{
   b.disabled=true;b.textContent='올리는 중…';
   try{
    const img=file?await upload1(file):'';
-   const {data,error}=await sb.from('rv_ideas').insert({campaign_id:cur.id,maker:gtab,cut,body,img,...(cut&&arr(cur.shots)[cut-1]?.[2]?{cut_id:cur.shots[cut-1][2]}:{})}).select().single();
+   const {data,error}=await sb.from('rv_ideas').insert({campaign_id:cur.id,maker:GM,cut,body,img,...(cut&&arr(cur.shots)[cut-1]?.[2]?{cut_id:cur.shots[cut-1][2]}:{})}).select().single();
    if(error)throw new Error(error.message);
    ideas.push(data);ideas.sort((p,q)=>p.cut-q.cut);$('iBody').value='';$('iFile').value='';toast('올렸어요');return keep(draw);
   }catch(err){b.disabled=false;b.textContent='가이드 올리기';return toast('올리지 못했어요 · '+err.message)}
