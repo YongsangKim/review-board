@@ -132,7 +132,7 @@ input.t{display:block;width:100%;border:1.5px solid var(--line);background:var(-
 #studio .hint+.cmt{margin-top:12px}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 .shotcut{border-top:1px solid var(--line);padding:4px 0 12px}.shotcut .row{border-top:0}.shotcut .row label b{font-size:16px}.prep{display:block;font:400 16px Jua,sans-serif;padding:10px 0 4px}
-.gd{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 12px;align-items:start}.gd+.gd{margin-top:12px}.gd.solo{grid-template-columns:minmax(0,1fr)}.gd .shot{margin-top:0;width:100%;aspect-ratio:9/16;object-fit:contain}.gd.solo .shot{width:auto;height:260px;aspect-ratio:auto}
+.gd{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 12px;align-items:start}.gd+.gd{margin-top:12px}.gd.solo{grid-template-columns:minmax(0,1fr)}.gd .shot{margin-top:0;width:100%;aspect-ratio:9/16;object-fit:contain}.gd.solo .shot{width:auto;height:260px;aspect-ratio:auto}.photo .gd .shot{aspect-ratio:auto}
 .gd p{margin:0;white-space:pre-wrap;word-break:keep-all;font-size:14.5px;overflow-wrap:anywhere}.gd.on{background:var(--yelbg);border-radius:12px;padding:10px}.gdm{grid-column:1/-1}.gdm .cmt{border-top:0;overflow:hidden}
 </style></head><body>
 <div class="wrap">
@@ -549,6 +549,7 @@ const linked=c=>arr(c.shots).some(x=>x[2]);
 // 가이드가 가리키는 컷의 지금 순서. 0 은 전체, -1 은 연결할 컷을 골라야 함.
 const cutPos=(c,x)=>!linked(c)?x.cut:x.cut_id?arr(c.shots).findIndex(s=>s[2]===x.cut_id)+1||-1:x.cut?-1:0;
 // 촬영 탭의 한 카드: 컷마다 체크 칸 + 설명 + 고른 작업자(gtab)의 그림. 확인·채택·연결은 접어 둔다.
+const isPhoto=c=>/블로그|사진/.test(c.platform||'');
 function guideCard(c){
  const all=ideas.filter(x=>x.campaign_id===c.id),l=all.filter(x=>x.maker===gtab),shots=arr(c.shots),got=arr(c.got),sec='guide-'+gtab;
  const at=x=>{const n=cutPos(c,x);return n>shots.length?-1:n},of=n=>l.filter(x=>at(x)===n);
@@ -558,7 +559,7 @@ function guideCard(c){
   return `<div class="gd${x.picked?' on':''}${x.img&&x.body?'':' solo'}">${x.img?`<div>${pic(x.img,n>0?n+'번 컷 그림':'준비물 그림')}</div>`:''}<div>${x.body?`<p>${esc(x.body)}</p>`:''}${pickBadge(x)}${newOne(c,sec,x.content_at||x.created_at,x.owner&&x.owner===uid)}${n<0?link(x,n):''}</div>
   <details class="gdm" id="gd_${x.id}"><summary class="hint">이 그림 확인·고치기${mark}</summary><div class="cmt"><button data-iadopt="${x.id}">${x.picked?'채택 취소':'채택'}</button>${canDel(x)?`<button class="del" data-idel="${x.id}">삭제</button>`:''}${x.by_ai||!flow&&!x.owner?AI.replace('class="ai"','class="ai" style="margin-left:0"'):x.by_name?`<small style="margin-left:0">${esc(x.by_name)} 올림</small>`:''}<small>${when(x.content_at||x.created_at)}</small></div>${n<0||!linked(c)?'':`<label class="hint" style="display:block">연결된 컷 ${link(x,n)}</label>`}${review('guide',x.id,guideBody(x))}</details></div>`};
  const lost=of(-1);
- const talking=c.status==='wait'&&!c.shots_ok,guide=`<p class="hint" style="margin:0 0 10px">그림처럼 찍고 체크하세요 · 컷마다 ${GUIDES[c.id]?'7~10':'5~10'}초, 세로, 필터 없이</p>
+ const talking=c.status==='wait'&&!c.shots_ok,guide=`<p class="hint" style="margin:0 0 10px">그림처럼 찍고 체크하세요 · ${isPhoto(c)?'사진 · 세로 3:4(넓은 컷은 가로 4:3) · 휴대폰 카메라 비율 「4:3」':`영상 · 세로 9:16 · 컷마다 ${GUIDES[c.id]?'7~10':'5~10'}초`} · 필터 없이</p>
  <div class="who-tabs">${Object.keys(MK).map(m=>`<button data-gtab="${m}" aria-selected="${gtab===m}">${MK[m]} 그림<small>${all.filter(x=>x.maker===m).length}개${newTag(fresh(c,'guide-'+m))}</small></button>`).join('')}</div><div data-sec="${sec}">
  ${l.some(x=>x.img)?'<span class="ref">그림은 구도 참고용 · 실제 제품과 다름</span>':''}
  ${of(0).length?`<div class="shotcut"><b class="prep">준비물 · 전체</b>${of(0).map(x=>one(x,0)).join('')}</div>`:''}
@@ -569,7 +570,7 @@ function guideCard(c){
  <select id="iCut" aria-label="컷"><option value="0">준비물 · 전체</option>${shots.map((x,i)=>`<option value="${i+1}">${i+1}번 컷 · ${esc(x[0])}</option>`).join('')}</select>
  <input type="text" class="t" id="iBody" aria-label="한 줄 설명" placeholder="한 줄 설명">${fileIn('iFile')}
  <button class="btn sec" id="ideaBtn">가이드 올리기</button></details>`;
- if(!talking)return `<div class="card"><h3>촬영 가이드 · ${shots.length}컷</h3>${guide}${c.shots_ok&&c.status==='wait'?`<button class="btn line" id="okOffBtn">✓ ${md(c.shots_ok)} 목록 확정 · 다시 의논하기</button>`:''}</div>`;
+ if(!talking)return `<div class="card${isPhoto(c)?' photo':''}"><h3>촬영 가이드 · ${shots.length}컷</h3>${guide}${c.shots_ok&&c.status==='wait'?`<button class="btn line" id="okOffBtn">✓ ${md(c.shots_ok)} 목록 확정 · 다시 의논하기</button>`:''}</div>`;
  const n=cmts.filter(x=>x.campaign_id===c.id).length;
  return `<div class="card"><h3>촬영 목록 의논하기 · ${shots.length}컷</h3><p class="hint" style="margin:0 0 6px">무엇을 찍을지 먼저 정해요. 확정하면 촬영 가이드가 열려요.</p>
  ${shots.map((x,i)=>`<div class="row"><span class="no">${i+1}</span><div><b>${esc(x[0])}</b>${x[1]?`<div class="hint" style="margin:0">${esc(x[1])}</div>`:''}</div></div>`).join('')}
