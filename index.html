@@ -229,6 +229,14 @@ function terms(c){
  ${row('마감',c.due?md(c.due):'')}${row(isPhoto(c)?'분량':'영상 길이',c.length_text)}${row('필수 해시태그',arr(r.tags).join(' '))}${row('필수 문구',arr(r.phrases).join(', '))}${row('키워드',arr(r.keywords).join(', '))}${row('태그 계정',arr(r.accounts).join(' '))}${row('협찬 표기 위치',r.disclosure_at)}
  <label for="src_${esc(c.id)}" style="display:block;margin-top:12px;font-weight:700;font-size:15px">캠페인 페이지 원문</label><textarea id="src_${esc(c.id)}" rows="6" placeholder="캠페인 페이지의 조건을 그대로 붙여 넣어요">${esc(r.source)}</textarea><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn line" id="srcBtn">원문 저장</button>${web(c.url)?'<button class="btn sec" id="fetchSrcBtn">주소에서 원문 자동 가져오기</button>':''}</div></details>`;
 }
+// 블로그 말투 설명서: 한 캠페인의 rules.voice 에 한 번만 두고, 모든 블로그 캠페인에서 같은 글을 보여 준다.
+const voiceOf=c=>c.rules?.voice?c:list.find(x=>x.rules?.voice);
+function voiceCard(c){
+ if(!isBlog(c)||c.status==='new')return '';
+ const v=voiceOf(c)?.rules.voice||'';
+ return `<details class="card" id="voice"><summary>블로그 말투 설명서</summary><p class="hint">블로그 글을 쓰기 전에 꼭 읽고 이 말투로 써요. 모든 블로그 캠페인이 같이 써요.</p>${v?`<pre class="copy" style="margin-top:10px;max-height:50vh;overflow:auto">${esc(v)}</pre><button class="btn line" id="voCopy">설명서 복사</button>`:'<p class="hint">아직 설명서가 없어요.</p>'}
+ <details class="fold" id="voEdit" style="margin-top:12px"><summary style="font-size:15px">설명서 고치기</summary><textarea id="voText" rows="14" aria-label="블로그 말투 설명서">${esc(v)}</textarea><button class="btn sec" id="voSave">설명서 저장</button></details></details>`;
+}
 function soundCard(c,m){
  if(c.status==='new')return '';
  const s=work(c,m).sound||{},voice=m==='muse';
@@ -437,7 +445,7 @@ function draw(){
  const w=warns(c);
  $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+todoBox(c)+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs+who
   +'<div class="cols"><div>'+(comparing?(photo?`<div class="cmp">${texts(c).map(m=>postCard(c,m)).join('')}</div>`:compare(c)):(photo&&view===1?post:[shoot,check,done,upload][view])(c))+(!photo&&(view===1||view===2&&!comparing)?soundCard(c,maker):'')
-  +'</div><div>'+assets(c)+terms(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>';
+  +'</div><div>'+assets(c)+terms(c)+voiceCard(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>';
  watchSecs();
 }
 const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
@@ -875,6 +883,15 @@ document.addEventListener('click',async e=>{
  if(b.id==='muOk'){b.disabled=true;await saveWork('muse',okPatch(),'콘티를 확정했어요');return keep(draw)}
  if(b.id==='muOkOff'){b.disabled=true;await saveWork('muse',{conti_ok_at:null,conti_ok_by:''},'확정을 풀었어요');return keep(draw)}
  if(b.dataset.sound){const m=b.dataset.sound;b.disabled=true;await saveWork(m,{sound:{name:$('sdName_'+m).value.trim(),from:$('sdFrom_'+m).value.trim(),commercial:$('sdCom_'+m).value}},'소리 기록을 저장했어요');return keep(draw)}
+ if(b.id==='voCopy')return copy(voiceOf(cur)?.rules.voice||'');
+ if(b.id==='voSave'){
+  const t=$('voText').value.trim(),h=voiceOf(cur)||cur;
+  if(!t)return toast('설명서 내용을 넣어 주세요');
+  b.disabled=true;
+  const {data,error}=await sb.from('rv_campaigns').update({rules:{...(h.rules||{}),voice:t}}).eq('id',h.id).select().single();
+  b.disabled=false;if(error)return toast('저장 못 했어요 · '+error.message);
+  Object.assign(h,data);if(h.id===cur.id)Object.assign(cur,data);$('voText').value=$('voText').defaultValue;$('voEdit').open=false;toast('말투 설명서를 저장했어요');return keep(draw);
+ }
  if(b.id==='srcBtn'){b.disabled=true;await save({rules:{...(cur.rules||{}),source:$('src_'+cur.id).value.trim()}},'원문을 저장했어요');b.disabled=false;return}
  if(b.id==='fetchSrcBtn'){
   if(!cur||!web(cur.url))return toast('캠페인 주소가 없어요');
