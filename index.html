@@ -664,7 +664,7 @@ function check(c){
 const captionCard=(c,m)=>`<div class="card"><h3>${MK[m]} 설명글${AI}</h3>${sameChecks(c,m)}${capBody(c,m)}</div>`;
 // 제목·사진 자리 표시([제목] [사진: …])와 해시태그 줄은 빼고 센다.
 function postLen(c,t){
- const b=String(t).split('\n').filter(l=>!/^\s*\[(제목|사진|움짤)/.test(l)&&!/^\s*#/.test(l)).join('\n').trim(),all=b.length,no=b.replace(/\s/g,'').length,min=+(/글\s*([\d,]+)\s*자/.exec(c.length_text||'')||[])[1]?.replace(/,/g,'')||0,n=x=>x.toLocaleString();
+ const b=String(t).split('\n').filter(l=>!/^\s*\[\W*(제목|사진|움짤)/.test(l)&&!/^\s*#/.test(l)).join('\n').trim(),all=b.length,no=b.replace(/\s/g,'').length,min=+(/글\s*([\d,]+)\s*자/.exec(c.length_text||'')||[])[1]?.replace(/,/g,'')||0,n=x=>x.toLocaleString();
  return [min?(no>=min?1:all>=min?null:0):null,`글자 수 ${n(all)}자 · 공백 빼면 ${n(no)}자${min?` (조건 ${n(min)}자 이상)`:''}`];
 }
 function postCard(c,m){
@@ -714,7 +714,14 @@ async function fetchCampaignPage(url){
 }
 const CS={draft:'초안',review:'검토중',fix:'고쳐 주세요',approved:'확인됨',published:'발행됨',archived:'보관'};
 const noAi=c=>/AI\s*(생성|작성)[^·\n]*(금지|불가|X)/i.test(c.warn||'');
+// 인스타 설명글이 없으면 블로그 초안(blog_draft.body_markdown)을 쓴다. 블로그에 붙였을 때 남는 마크다운 기호는 바꾼다.
+function csBlog(x){
+ const d=x.blog_draft||{},body=String(d.body_markdown??'').trim().replace(/^#{1,6}\s+/gm,'■ ').replace(/\*\*(.+?)\*\*/g,'$1');
+ return body&&[d.title?'[제목] '+String(d.title).trim():'',body].filter(Boolean).join('\n\n');
+}
+const isCsBlog=x=>!String(x.sns_posts?.instagram_caption??'').trim()&&!!csBlog(x);
 function csText(x){
+ if(isCsBlog(x))return csBlog(x);
  const p=x.sns_posts||{},cap=String(p.instagram_caption??'').trim(),have=cap.split(/\s+/);
  const tags=[...new Set(arr(p.instagram_hashtags).map(t=>'#'+String(t).trim().replace(/^#+/,'').replace(/\s+/g,'')))].filter(t=>t.length>1&&!have.includes(t));
  return [cap,tags.join(' ')].filter(Boolean).join('\n\n');
@@ -728,12 +735,12 @@ function studioCard(c){
   return `<details class="cmt fold" id="cs_${esc(x.id)}"><summary style="font-size:16px">${esc(x.title)} <span class="ai">${CS[x.status]||esc(x.status)}</span></summary>
   <small style="margin-left:0">${when(x.created_at)}</small>${x.status==='fix'&&x.review_memo?`<p><b>고쳐 주세요</b> · ${esc(x.review_memo)}</p>`:''}
   ${into.map(m=>stale.includes(m)?`<p class="sndwarn">! ${MK[m]} 칸에 가져온 글과 달라요. 바뀐 글을 쓰려면 다시 가져오세요</p>`:`<p class="hint" style="font-weight:700">✓ ${MK[m]} 설명글로 가져옴</p>`).join('')}
-  ${t?`${lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':Object.keys(MK).filter(m=>!into.includes(m)||stale.includes(m)).map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${MK[m]} 설명글로 ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}`:'<p class="hint">인스타 설명글이 없는 초안이에요.</p>'}
+  ${t?`${isCsBlog(x)?'<p class="hint" style="font-weight:700">블로그 글</p>':''}${isPhoto(c)?chkBox([postLen(c,t),...lintRows(c,t)]):lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':Object.keys(MK).filter(m=>!into.includes(m)||stale.includes(m)).map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${MK[m]} ${isPhoto(c)?'글로':'설명글로'} ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}`:'<p class="hint">설명글도 블로그 글도 없는 초안이에요.</p>'}
   ${into.map(m=>`<button class="btn" data-csgo="${m}">${MK[m]} 설명글 확인하러 가기</button>`).join('')}
   <a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a></details>`}).join('')||(ban?'':'<p class="hint">아직 만든 초안이 없어요.</p>')}</div>`;
 }
 async function loadStudio(){
- const {data,error}=await sb.from('cs_contents').select('id,title,status,campaign_id,sns_posts,review_memo,created_at').order('created_at',{ascending:false});
+ const {data,error}=await sb.from('cs_contents').select('id,title,status,campaign_id,sns_posts,blog_draft,review_memo,created_at').order('created_at',{ascending:false});
  studio=!error;drafts=(data||[]).filter(x=>x.campaign_id);
 }
 const signed={};
