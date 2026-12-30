@@ -731,11 +731,13 @@ function studioCard(c){
  const l=drafts.filter(x=>x.campaign_id===c.id&&x.status!=='archived'),ban=noAi(c);
  // 제일 최근 초안과 클로드·뮤즈 칸으로 가져온 초안만 펼쳐 두고, 나머지는 「이전 초안」으로 접는다(지우지 않음).
  const used=x=>Object.keys(MK).some(m=>work(c,m).content_id===x.id),now=l.filter((x,i)=>!i||used(x)),old=l.filter(x=>!now.includes(x));
- const row=x=>{const t=csText(x),into=Object.keys(MK).filter(m=>work(c,m).content_id===x.id),stale=into.filter(m=>work(c,m).caption!==t);
+ const row=x=>{const t=csText(x),into=Object.keys(MK).filter(m=>work(c,m).content_id===x.id),stale=into.filter(m=>work(c,m).caption!==t),
+  // 블로그 글은 덮지 않는다: 이미 글이 있는 칸에는 가져오기 버튼을 보이지 않는다.
+  lanesIn=Object.keys(MK).filter(m=>isBlog(c)?!work(c,m).caption:!into.includes(m)||stale.includes(m)),full=isBlog(c)&&!lanesIn.length;
   return `<details class="cmt fold" id="cs_${esc(x.id)}"><summary style="font-size:16px">${esc(x.title)} <span class="ai">${CS[x.status]||esc(x.status)}</span></summary>
   <small style="margin-left:0">${when(x.created_at)}</small>${x.status==='fix'&&x.review_memo?`<p><b>고쳐 주세요</b> · ${esc(x.review_memo)}</p>`:''}
-  ${into.map(m=>stale.includes(m)?`<p class="sndwarn">! ${MK[m]} 칸에 가져온 글과 달라요. 바뀐 글을 쓰려면 다시 가져오세요</p>`:`<p class="hint" style="font-weight:700">✓ ${MK[m]} 설명글로 가져옴</p>`).join('')}
-  ${t?`${isCsBlog(x)?'<p class="hint" style="font-weight:700">블로그 글</p>':''}${isPhoto(c)?chkBox([postLen(c,t),...lintRows(c,t)]):lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':Object.keys(MK).filter(m=>!into.includes(m)||stale.includes(m)).map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${MK[m]} ${isPhoto(c)?'글로':'설명글로'} ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}`:'<p class="hint">설명글도 블로그 글도 없는 초안이에요.</p>'}
+  ${into.map(m=>stale.includes(m)?`<p class="sndwarn">! ${MK[m]} 칸에 있는 글과 달라요.${isBlog(c)?'':' 바뀐 글을 쓰려면 다시 가져오세요'}</p>`:`<p class="hint" style="font-weight:700">✓ ${MK[m]} 설명글로 가져옴</p>`).join('')}
+  ${t?`${isCsBlog(x)?'<p class="hint" style="font-weight:700">블로그 글</p>':''}${isPhoto(c)?chkBox([postLen(c,t),...lintRows(c,t)]):lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':lanesIn.map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${MK[m]} ${isPhoto(c)?'글로':'설명글로'} ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}${full&&!ban?'<p class="hint">클로드·뮤즈 칸에 이미 글이 있어서 가져오기를 숨겼어요. 쓰려면 그 칸의 글을 먼저 지워 주세요.</p>':''}`:'<p class="hint">설명글도 블로그 글도 없는 초안이에요.</p>'}
   ${into.map(m=>`<button class="btn" data-csgo="${m}">${MK[m]} 설명글 확인하러 가기</button>`).join('')}
   <a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a></details>`};
  return `<div class="card" id="studio"><h3>Content Studio 초안</h3>
