@@ -674,9 +674,9 @@ function shoot(c){
  ${guideCard(c)}
  <div class="card"><h3>다 찍었으면</h3>
  ${c.drive_shoot?`<a class="btn sec" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열어 올리기</a><p class="hint">드라이브 앱에서 폴더가 열리면 + 를 눌러 ${isPhoto(c)?'사진':'영상'}을 고르세요.</p>`:''}
- <label for="feel" style="display:block;margin-top:14px;font-weight:700;font-size:15px">써 보고 느낀 점 한두 줄 (선택)</label>
- <textarea id="feel" placeholder="${isPhoto(c)?'AI가 이 내용으로 글을 써요':'마무리 자막에 그대로 들어가요'}">${esc(c.feel)}</textarea>
- ${locked?`<button class="btn line" id="feelBtn">느낀 점만 저장</button>`:''}
+ <label for="feel" style="display:block;margin-top:14px;font-weight:700;font-size:15px">써 보고 느낀 점</label>
+ <textarea id="feel" rows="${Math.min(16,Math.max(4,String(c.feel??'').split('\n').length+2))}" placeholder="${isPhoto(c)?'AI가 이 내용으로 글을 써요':'마무리 자막에 그대로 들어가요'}">${esc(c.feel)}</textarea>
+ <button class="btn line" id="feelBtn">느낀 점 저장</button>
  <button class="btn" id="upBtn" ${locked?'disabled':''}>${locked?'올렸다고 알렸어요':`올렸어요 (${n}/${shots.length}컷 체크)`}</button>
  </div>`;
 }
@@ -965,7 +965,7 @@ document.addEventListener('click',async e=>{
   const n=arr(cur.got).filter(Boolean).length,all=arr(cur.shots).length;
   if(n<all&&!await askDelete(`${all}컷 중 ${n}컷만 체크했어요. 그래도 올렸다고 알릴까요?`,'올렸어요'))return;
   b.disabled=true;if(await save({status:'up',feel:$('feel').value,next_text:''},isPhoto(cur)?'알렸어요 · 이제 글을 준비해요':'알렸어요 · Claude 가 콘티를 만들어요')){view=1}draw()}
- if(b.id==='feelBtn'){await save({feel:$('feel').value},'느낀 점을 저장했어요')}
+ if(b.id==='feelBtn'){b.disabled=true;await save({feel:$('feel').value},'느낀 점을 저장했어요');b.disabled=false;return}
  if(b.id==='mkBtn'){b.disabled=true;await saveWork('claude',{status:'make',...okPatch()},'콘티를 확정하고 생성을 요청했어요');draw()}
  if(b.id==='muOk'){b.disabled=true;await saveWork('muse',okPatch(),'콘티를 확정했어요');return keep(draw)}
  if(b.id==='muOkOff'){b.disabled=true;await saveWork('muse',{conti_ok_at:null,conti_ok_by:''},'확정을 풀었어요');return keep(draw)}
