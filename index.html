@@ -131,6 +131,7 @@ input.t{display:block;width:100%;border:1.5px solid var(--line);background:var(-
 :is(.fold,.group,details.card,#addFold)>summary::after{content:"";position:absolute;right:12px;top:10px;width:8px;height:8px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}:is(.fold,.group,details.card,#addFold)[open]>summary::after{top:14px;transform:rotate(225deg)}
 .card summary.hint{display:inline-block;text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:700;padding:6px 0}
 #studio .hint+.cmt{margin-top:12px}
+.warnbox .keep{color:var(--ink);font-weight:400}.warnbox .keep b{font-weight:700}.warnbox .keep ul{margin:4px 0 0;padding-left:20px}.warnbox .keep li{word-break:keep-all}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
 .bv{width:min(720px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:auto;border-radius:0;padding:0;background:#fff;color:#222}.bv .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;background:#fff;border-bottom:1px solid #e5e5e5;font-size:13px;color:#777;z-index:1}.bv .bar button{border:1.5px solid #141e50;background:#fff;color:#141e50;border-radius:12px;font:700 15px/1.3 var(--font);min-height:40px;padding:7px 16px;cursor:pointer}
 .bv article{padding:22px 18px 60px;font:16px/1.9 var(--font);word-break:keep-all;overflow-wrap:anywhere}.bv h1{font:700 25px/1.4 var(--font);margin:0 0 22px;padding-bottom:18px;border-bottom:1px solid #e5e5e5}.bv h2{font:700 19px/1.5 var(--font);margin:34px 0 8px}.bv article p{margin:0 0 16px;overflow-wrap:anywhere}.bv figure{margin:18px 0;text-align:center}.bv figure img{display:block;margin:0 auto;max-width:100%;max-height:420px;border-radius:4px;background:#f4f4f4}.bv figure .ph{padding:46px 12px;background:#f1f2f6;border-radius:4px}.bv figcaption{font-size:12.5px;color:#888;margin-top:4px}.bv .tags{display:block;color:#5a6fb0;font-size:14.5px;margin:26px 0 12px}
@@ -212,7 +213,12 @@ function baseTodo(c){
  if(m==='muse')return [w.status==='fix'?'뮤즈 · 수정 메모 반영':w.status==='conti'?(w.conti_ok_at?'뮤즈 · 영상 만들기':'사람 · 뮤즈 콘티 보고 확정하기'):w.status==='done'?'뮤즈 · 영상 등록하기':'뮤즈 · 콘티 입력'];
  return [{check:'사람 · 콘티 보고 확정하기',fix:'클로드 · 콘티 고치기',make:'클로드 · 영상 만들기 (「보드 확인해」라고 알려 주세요)',done:'클로드 · 영상 등록하기'}[w.status]||'클로드 · 콘티 만들기'];
 }
-const todoBox=c=>`<div class="todo"><b>다음 할 일</b>${todo(c).map(t=>`<div>${esc(t)}</div>`).join('')}${c.next_text?`<div class="hint">메모 · ${esc(c.next_text)}</div>`:''}</div>`;
+const todoBox=c=>`<div class="todo"><b>다음 할 일</b>${todo(c).map(t=>`<div>${esc(t)}</div>`).join('')}</div>`;
+// 맨 위 알림 상자: 마감 경고 + 챙길 것(next_text, 「 · 」로 나눈 한 줄씩).
+function noticeBox(c,w){
+ const n=String(c.next_text??'').split(/\s+·\s+|\n/).map(x=>x.trim()).filter(Boolean);
+ return w.length||n.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}${n.length?`<div class="keep"${w.length?' style="margin-top:8px"':''}><b>챙길 것</b><ul>${n.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</div>`:'';
+}
 const folder=u=>/\/folders\//.test(String(u??''))?web(u):'';
 function assets(c){
  if(c.status==='new')return '';
@@ -457,7 +463,7 @@ function draw(){
  // 보류 카드는 맨 위에 되돌리는 버튼을, 진행 중 카드는 맨 아래에 보류 버튼을 둔다.
  const holdBar=c.status==='hold'?`<div class="card manage"><h3>보류 중인 캠페인이에요</h3><p class="hint" style="margin:0">잠시 멈춰 둔 캠페인이에요. 작업 내용과 가이드, 의견은 그대로 남아 있어요.</p><button class="btn" id="resumeBtn">다시 진행하기</button></div>`:'';
  const manageBar=!['new','end','hold'].includes(c.status)?`<div class="card manage"><h3>카드 관리</h3><button class="btn line" data-lead="${other(maker)}">${job(c)} 담당을 ${MK[other(maker)]}로 바꾸기</button><p class="hint">지금은 ${MK[maker]}가 맡고 있어요. 바꿔도 지금까지 만든 것은 「예전 버전」에 남아요.</p><button class="btn line" id="holdBtn">보류로 옮기기</button><p class="hint">잠시 미뤄 둘 캠페인이면 보류로 옮겨요. 작업 내용과 가이드, 의견은 그대로 남아요.</p></div>`:'';
- $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+todoBox(c)+holdBar+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs
+ $('view').innerHTML=noticeBox(c,w)+todoBox(c)+holdBar+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs
   +'<div class="cols"><div>'+(photo&&view===1?post:[shoot,check,done,upload][view])(c)+(!photo&&(view===1||view===2)?soundCard(c,maker):'')+((photo?view===1:view===2)?oldCard(c):'')
   +'</div><div>'+assets(c)+terms(c)+voiceCard(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>'+manageBar;
  watchSecs();
