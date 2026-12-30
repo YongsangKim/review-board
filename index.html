@@ -213,7 +213,7 @@ function terms(c){
  return `<details class="card" id="terms"><summary>캠페인 조건</summary>
  ${c.warn?`<p><b>꼭 지킬 것</b> ${esc(c.warn)}</p>`:''}${web(c.url)?`<a class="btn line" href="${esc(web(c.url))}" target="_blank" rel="noopener">캠페인 페이지 보기</a>`:''}
  ${row('마감',c.due?md(c.due):'')}${row('영상 길이',c.length_text)}${row('필수 해시태그',arr(r.tags).join(' '))}${row('필수 문구',arr(r.phrases).join(', '))}${row('키워드',arr(r.keywords).join(', '))}${row('태그 계정',arr(r.accounts).join(' '))}${row('협찬 표기 위치',r.disclosure_at)}
- <label for="src_${esc(c.id)}" style="display:block;margin-top:12px;font-weight:700;font-size:15px">캠페인 페이지 원문</label><textarea id="src_${esc(c.id)}" rows="6" placeholder="캠페인 페이지의 조건을 그대로 붙여 넣어요">${esc(r.source)}</textarea><button class="btn line" id="srcBtn">원문 저장</button></details>`;
+ <label for="src_${esc(c.id)}" style="display:block;margin-top:12px;font-weight:700;font-size:15px">캠페인 페이지 원문</label><textarea id="src_${esc(c.id)}" rows="6" placeholder="캠페인 페이지의 조건을 그대로 붙여 넣어요">${esc(r.source)}</textarea><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn line" id="srcBtn">원문 저장</button>${web(c.url)?'<button class="btn sec" id="fetchSrcBtn">주소에서 원문 자동 가져오기</button>':''}</div></details>`;
 }
 function soundCard(c,m){
  if(c.status==='new')return '';
@@ -579,7 +579,7 @@ async function remove(table,rows,id,b){
  toast('지웠어요');keep(draw);
 }
 function shoot(c){
- if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p><button class="btn line" id="delBtn">이 카드 지우기</button></div>`;
+ if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p>${c.rules?.source?`<p class="hint" style="color:var(--ok);font-weight:700">✓ 캠페인 원문 확보됨 (${c.rules.source.length.toLocaleString()}자)</p>`:''}<div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">${web(c.url)?`<button class="btn sec" id="fetchSrcBtn">${c.rules?.source?'원문 다시 가져오기':'주소에서 원문 자동 가져오기'}</button>`:''}<button class="btn line" id="delBtn">이 카드 지우기</button></div></div>`;
  const shots=arr(c.shots),got=arr(c.got),n=got.filter(Boolean).length,locked=c.status!=='wait';
  return `${c.warn?`<div class="tip"><b>꼭 지킬 것</b> ${esc(c.warn)}</div>`:''}
  <div class="card"><h3>촬영 목록 · 컷마다 ${GUIDES[c.id]?'7~10':'5~10'}초, 세로, 필터 없이</h3>
@@ -656,6 +656,19 @@ function upload(c){
 }
 // Content Studio: 이 캠페인으로 만든 글. 확인은 가져온 설명글(rv_works.caption)에 하고, 상태는 DB 트리거가 Studio 에 옮긴다.
 const STUDIO='https://content-studio-sable-eight.vercel.app/';
+async function fetchCampaignPage(url){
+ const {data}=await sb.auth.getSession();
+ const token=data.session?.access_token;
+ if(!token)throw new Error('로그인이 필요해요');
+ const res=await fetch(STUDIO+'api/fetch-campaign-page',{
+  method:'POST',
+  headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+  body:JSON.stringify({url})
+ });
+ const j=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(j.error||'페이지 불러오기 실패 ('+res.status+')');
+ return j;
+}
 const CS={draft:'초안',review:'검토중',fix:'고쳐 주세요',approved:'확인됨',published:'발행됨',archived:'보관'};
 const noAi=c=>/AI\s*(생성|작성)[^·\n]*(금지|불가|X)/i.test(c.warn||'');
 function csText(x){
@@ -798,6 +811,19 @@ document.addEventListener('click',async e=>{
  if(b.id==='muOkOff'){b.disabled=true;await saveWork('muse',{conti_ok_at:null,conti_ok_by:''},'확정을 풀었어요');return keep(draw)}
  if(b.dataset.sound){const m=b.dataset.sound;b.disabled=true;await saveWork(m,{sound:{name:$('sdName_'+m).value.trim(),from:$('sdFrom_'+m).value.trim(),commercial:$('sdCom_'+m).value}},'소리 기록을 저장했어요');return keep(draw)}
  if(b.id==='srcBtn'){b.disabled=true;await save({rules:{...(cur.rules||{}),source:$('src_'+cur.id).value.trim()}},'원문을 저장했어요');b.disabled=false;return}
+ if(b.id==='fetchSrcBtn'){
+  if(!cur||!web(cur.url))return toast('캠페인 주소가 없어요');
+  const prev=b.textContent;b.disabled=true;b.textContent='불러오는 중…';
+  try{
+   const f=await fetchCampaignPage(web(cur.url));
+   if(!f.text)throw new Error('페이지 본문을 읽지 못했어요');
+   const patch={rules:{...(cur.rules||{}),source:f.text}};
+   if((!cur.name||cur.name==='새 캠페인')&&f.title)patch.name=f.title.slice(0,80);
+   await save(patch,'원문을 자동으로 가져와 저장했어요');
+   keep(draw);
+  }catch(err){toast('가져오지 못했어요 · '+err.message)}
+  b.disabled=false;b.textContent=prev;return;
+ }
  if(b.id==='thBtn'){
   const file=$('thFile').files[0];if(!file)return toast('그림을 골라 주세요');
   b.disabled=true;b.textContent='올리는 중…';
@@ -852,12 +878,17 @@ document.addEventListener('submit',async e=>{
  if(!url){$('addUrl').focus();return toast('캠페인 주소를 정확히 넣어 주세요 (https://…)')}
  if(list.some(c=>c.url&&c.url.replace(/[?#].*$/,'')===url.replace(/[?#].*$/,'')))return toast('이미 있는 캠페인이에요');
  $('addBtn').disabled=true;
+ const prevAdd=$('addBtn').textContent;$('addBtn').textContent='캠페인 정보 불러오는 중…';
+ let fetched=null;
+ try{fetched=await fetchCampaignPage(url)}catch{}
  const d=new Date(),id='new-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,6);
- const {error}=await sb.from('rv_campaigns').insert({id,url,name:name||'새 캠페인',status:'new'});
- $('addBtn').disabled=false;
+ const row={id,url,name:name||(fetched?.title?fetched.title.slice(0,80):'새 캠페인'),status:'new'};
+ if(fetched?.text)row.rules={source:fetched.text};
+ const {error}=await sb.from('rv_campaigns').insert(row);
+ $('addBtn').disabled=false;$('addBtn').textContent=prevAdd;
  if(error)return toast('만들지 못했어요 · '+error.message);
  $('addUrl').value=$('addName').value='';$('addFold').open=false;
- toast('카드를 만들었어요 · Claude 에게 「보드 확인해 줘」');load();
+ toast(fetched?.text?'카드를 만들고 원문을 자동으로 가져왔어요 · Claude 에게 「보드 확인해 줘」':'카드를 만들었어요 · Claude 에게 「보드 확인해 줘」');load();
 });
 $('login').addEventListener('submit',async e=>{
  e.preventDefault();$('lgErr').textContent='';$('lgBtn').disabled=true;
