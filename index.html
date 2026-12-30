@@ -184,7 +184,7 @@ const arr=a=>Array.isArray(a)?a:[];
 const ymd=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
 const dday=s=>{if(!s)return '마감 없음';const [y,m,d]=s.split('-').map(Number);const n=Math.round((new Date(y,m-1,d)-today())/864e5);return n>0?'D-'+n:n===0?'D-day':'마감 지남'};
-const md=s=>{if(!s)return '-';const [,m,d]=s.split('-');return +m+'/'+ +d};
+const md=s=>{if(!s)return '-';const [,m,d]=s.split('-');return +m+'월 '+ +d+'일'};
 const work=(c,m)=>works[c.id+'|'+m]||{status:'wait'};
 function overall(c){
  if(['new','end','hold'].includes(c.status))return c.status;
@@ -455,7 +455,7 @@ function draw(){
  if(photo&&view===2)view=1;
  maker=lead(c);
  $('hd').innerHTML=`<div class="top"><button class="back" id="back">← 목록</button><button id="reload">새로고침</button></div><span class="badge">${esc(c.site)}</span><h1><span>${esc(c.name)}</span></h1><div class="who">${esc(c.brand)} · ${esc(c.platform)} · ${esc(c.length_text)}</div><div class="tags" style="margin-top:6px">${stTag(c)}${c.shots_ok?`<span class="tag s-end">촬영 목록 확정 ${md(c.shots_ok)}</span>`:''}${pickTag(c)}${c.status==='new'?'':`<span class="tag">${job(c)} 담당 · ${MK[maker]}</span>`}${postedLine(c)?`<span class="tag">${esc(postedLine(c))}</span>`:''}</div>
-  <div class="grid"><div><small>단계</small><b>${c.status==='end'?'완료':stepText(c,s)}</b></div>${c.status==='end'?`<div><small>게시일</small><b>${c.posted_at?md(c.posted_at):'없음'}</b></div>`:`<div><small>마감</small><b>${c.due?md(c.due)+' · ':''}${dday(c.due)}</b></div>`}<div><small>찍은 컷</small><b>${got.filter(Boolean).length}/${shots.length}컷</b></div></div>`;
+  <div class="grid"><div><small>단계</small><b>${c.status==='end'?'완료':stepText(c,s)}</b></div>${c.status==='end'?`<div><small>게시일</small><b>${c.posted_at?md(c.posted_at):'없음'}</b></div>`:`<div><small>마감${c.due?' · '+dday(c.due):''}</small><b>${c.due?md(c.due):'없음'}</b></div>`}<div><small>찍은 컷</small><b>${got.filter(Boolean).length}/${shots.length}컷</b></div></div>`;
  const tabNew=i=>{const k=photo?['guide','done'][i]:['guide','conti','done'][i],n=k?secs(c).filter(x=>x.startsWith(k+'-')).flatMap(x=>fresh(c,x)).length:0;return n?`<span class="new" aria-label="새 글 ${n}개">${n}</span>`:''};
  const jumps=secs(c).map(k=>[k,visit[c.id+'|'+k]?[]:fresh(c,k)]).filter(x=>x[1].length).map(([k,l])=>{const [a,m]=k.split('-');return `<button data-jump="${k}">${m?MK[m]+' ':''}${SEC[a]} 새 글 ${l.length}개 · ${when(lastT(l))}</button>`}).join('');
  const tabs=`<div class="steps${photo?' three':''}" role="tablist">${steps.map(([i,n],k)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${c.status==='end'||i<s?'past':i===s?'cur':''}"><small>${c.status==='end'||i<s?'✓':k+1}</small><b>${n}</b>${tabNew(i)}</button>`).join('')}</div>`;
