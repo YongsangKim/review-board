@@ -489,7 +489,7 @@ function draw(){
  const w=warns(c);
  // 보류 카드는 맨 위에 되돌리는 버튼을, 진행 중 카드는 맨 아래에 보류 버튼을 둔다.
  const holdBar=c.status==='hold'?`<div class="card manage"><h3>보류 중인 캠페인이에요</h3><p class="hint" style="margin:0">잠시 멈춰 둔 캠페인이에요. 작업 내용과 가이드, 의견은 그대로 남아 있어요.</p><button class="btn" id="resumeBtn">다시 진행하기</button></div>`:'';
- const manageBar=!['new','end','hold'].includes(c.status)?`<div class="card manage"><h3>카드 관리</h3><button class="btn line" data-lead="${other(maker)}">${job(c)} 담당을 ${MK[other(maker)]}로 바꾸기</button><p class="hint">지금은 ${MK[maker]}가 맡고 있어요. 바꿔도 지금까지 만든 것은 「예전 버전」에 남아요.</p><button class="btn line" id="holdBtn">보류로 옮기기</button><p class="hint">잠시 미뤄 둘 캠페인이면 보류로 옮겨요. 작업 내용과 가이드, 의견은 그대로 남아요.</p></div>`:'';
+ const manageBar=!['new','end','hold'].includes(c.status)?`<details class="card fold manage" id="manage"><summary>카드 관리</summary><button class="btn line" data-lead="${other(maker)}">${job(c)} 담당을 ${MK[other(maker)]}로 바꾸기</button><p class="hint">지금은 ${MK[maker]}가 맡고 있어요. 바꿔도 지금까지 만든 것은 「예전 버전」에 남아요.</p><button class="btn line" id="holdBtn">보류로 옮기기</button><p class="hint">잠시 미뤄 둘 캠페인이면 보류로 옮겨요. 작업 내용과 가이드, 의견은 그대로 남아요.</p></details>`:'';
  $('view').innerHTML=noticeBox(c,w)+todoBox(c)+holdBar+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs
   +'<div class="cols"><div>'+({[-2]:select,[-1]:plan,0:shoot,1:photo?post:make,3:upload}[view])(c)+(view===1?(photo?'':soundCard(c,maker))+oldCard(c):'')
   +'</div><div>'+assets(c)+terms(c)+voiceCard(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>'+manageBar;
