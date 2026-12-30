@@ -550,6 +550,9 @@ const linked=c=>arr(c.shots).some(x=>x[2]);
 // 가이드가 가리키는 컷의 지금 순서. 0 은 전체, -1 은 연결할 컷을 골라야 함.
 const cutPos=(c,x)=>!linked(c)?x.cut:x.cut_id?arr(c.shots).findIndex(s=>s[2]===x.cut_id)+1||-1:x.cut?-1:0;
 // 촬영 탭의 한 카드: 컷마다 체크 칸 + 설명 + 고른 작업자(gtab)의 그림. 확인·채택·연결은 접어 둔다.
+// 촬영 가이드 상자를 접었는지 캠페인마다 이 기기에 기억한다.
+const guideShut=id=>{try{return localStorage.getItem('rv_shut_'+id)==='1'}catch{return false}};
+document.addEventListener('toggle',e=>{if(e.target.id==='guideBox'&&cur)try{localStorage.setItem('rv_shut_'+cur.id,e.target.open?'0':'1')}catch{}},true);
 const isPhoto=c=>/블로그|사진/.test(c.platform||'');
 function guideCard(c){
  const all=ideas.filter(x=>x.campaign_id===c.id),l=all.filter(x=>x.maker===gtab),shots=arr(c.shots),got=arr(c.got),sec='guide-'+gtab;
@@ -571,7 +574,7 @@ function guideCard(c){
  <select id="iCut" aria-label="컷"><option value="0">준비물 · 전체</option>${shots.map((x,i)=>`<option value="${i+1}">${i+1}번 컷 · ${esc(x[0])}</option>`).join('')}</select>
  <input type="text" class="t" id="iBody" aria-label="한 줄 설명" placeholder="한 줄 설명">${fileIn('iFile')}
  <button class="btn sec" id="ideaBtn">가이드 올리기</button></details>`;
- if(!talking)return `<div class="card${isPhoto(c)?' photo':''}"><h3>촬영 가이드 · ${shots.length}컷</h3>${guide}${c.shots_ok&&c.status==='wait'?`<button class="btn line" id="okOffBtn">✓ ${md(c.shots_ok)} 목록 확정 · 다시 의논하기</button>`:''}</div>`;
+ if(!talking)return `<div class="card${isPhoto(c)?' photo':''}"><details class="fold" id="guideBox"${guideShut(c.id)?'':' open'}><summary>촬영 가이드 · ${shots.length}컷 <span class="hint">찍음 ${got.filter(Boolean).length}</span></summary>${guide}${c.shots_ok&&c.status==='wait'?`<button class="btn line" id="okOffBtn">✓ ${md(c.shots_ok)} 목록 확정 · 다시 의논하기</button>`:''}</details></div>`;
  const n=cmts.filter(x=>x.campaign_id===c.id).length;
  return `<div class="card"><h3>촬영 목록 의논하기 · ${shots.length}컷</h3><p class="hint" style="margin:0 0 6px">무엇을 찍을지 먼저 정해요. 확정하면 촬영 가이드가 열려요.</p>
  ${shots.map((x,i)=>`<div class="row"><span class="no">${i+1}</span><div><b>${esc(x[0])}</b>${x[1]?`<div class="hint" style="margin:0">${esc(x[1])}</div>`:''}</div></div>`).join('')}
@@ -744,7 +747,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.id)return open(b.dataset.id);
  if(!cur)return;
  if(b.dataset.v!==undefined){view=+b.dataset.v;draw();return goTo('.steps')}
- if(b.dataset.jump){const [k,m]=b.dataset.jump.split('-');if(k!=='talk'){view={guide:0,conti:1,done:2}[k];if(k==='guide')gtab=m;else{maker=m;cmp=false}}keep(draw);return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
+ if(b.dataset.jump){const [k,m]=b.dataset.jump.split('-');if(k!=='talk'){view={guide:0,conti:1,done:2}[k];if(k==='guide')gtab=m;else{maker=m;cmp=false}}keep(draw);if(k==='guide'&&$('guideBox'))$('guideBox').open=true;return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
  if(b.dataset.gopick){view=2;cmp=lanes(cur).length>1;if(picked(cur))maker=picked(cur).m;else if(lanes(cur).length)maker=lanes(cur)[0];keep(draw);return goTo('.steps')}
  if(b.dataset.ok&&b.dataset.ok.startsWith('rv_'))return addReview(b.dataset.ok,'ok',b);
  if(b.dataset.fix)return addReview(b.dataset.fix,'fix',b);
