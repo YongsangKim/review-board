@@ -133,6 +133,8 @@ input.t{display:block;width:100%;border:1.5px solid var(--line);background:var(-
 .card summary.hint{display:inline-block;text-decoration:underline;text-underline-offset:3px;font-size:13px;font-weight:700;padding:6px 0}
 #studio .hint+.cmt{margin-top:12px}
 .fixnote{background:var(--yelbg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+.bv{width:min(720px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:auto;border-radius:0;padding:0;background:#fff;color:#222}.bv .bar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;background:#fff;border-bottom:1px solid #e5e5e5;font-size:13px;color:#777;z-index:1}.bv .bar button{border:1.5px solid #141e50;background:#fff;color:#141e50;border-radius:12px;font:700 15px/1.3 var(--font);min-height:40px;padding:7px 16px;cursor:pointer}
+.bv article{padding:22px 18px 60px;font:16px/1.9 var(--font);word-break:keep-all;overflow-wrap:anywhere}.bv h1{font:700 25px/1.4 var(--font);margin:0 0 22px;padding-bottom:18px;border-bottom:1px solid #e5e5e5}.bv h2{font:700 19px/1.5 var(--font);margin:34px 0 8px}.bv article p{margin:0 0 16px;overflow-wrap:anywhere}.bv figure{margin:18px 0;text-align:center}.bv figure img{max-width:100%;max-height:420px;border-radius:4px;background:#f4f4f4}.bv figure .ph{padding:46px 12px;background:#f1f2f6;border-radius:4px}.bv figcaption{font-size:12.5px;color:#888;margin-top:4px}.bv .tags{display:block;color:#5a6fb0;font-size:14.5px;margin:26px 0 12px}
 .shotcut{border-top:1px solid var(--line);padding:4px 0 12px}.shotcut .row{border-top:0}.shotcut .row label b{font-size:16px}.prep{display:block;font:400 16px Jua,sans-serif;padding:10px 0 4px}
 .gd{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 12px;align-items:start}.gd+.gd{margin-top:12px}.gd.solo{grid-template-columns:minmax(0,1fr)}.gd .shot{margin-top:0;width:100%;aspect-ratio:9/16;object-fit:contain}.gd.solo .shot{width:auto;height:260px;aspect-ratio:auto}.photo .gd .shot{aspect-ratio:auto}
 .gd p{margin:0;white-space:pre-wrap;word-break:keep-all;font-size:14.5px;overflow-wrap:anywhere}.gd.on{background:var(--yelbg);border-radius:12px;padding:10px}.gdm{grid-column:1/-1}.gdm .cmt{border-top:0;overflow:hidden}
@@ -152,6 +154,7 @@ input.t{display:block;width:100%;border:1.5px solid var(--line);background:var(-
   <main id="view"><p class="hint">불러오는 중…</p></main>
  </div>
 </div>
+<dialog class="bv" id="bv" aria-label="블로그처럼 보기"></dialog>
 <div class="toast" id="toast" role="status"></div>
 <dialog id="ask"><form method="dialog"><p id="askText" style="white-space:pre-line"></p><button class="btn sec" id="askOk" value="ok">지우기</button><button class="btn line" value="" autofocus>취소</button></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -681,10 +684,29 @@ function postLen(c,t){
 }
 function postCard(c,m){
  const w=work(c,m),on=picked(c)?.m===m,end=c.status==='end';
- return `<div class="card" data-sec="done-${m}"><h3>${MK[m]} 글${w.caption?AI:''}${doneTag(c,m)}</h3>${w.caption?`${chkBox([postLen(c,w.caption),...lintRows(c,w.caption)])}<button class="btn" data-ptext="${m}" ${on?'disabled':''}>${on?'✓ 올릴 글로 골랐어요':'이 글로 올리기'}</button>${capBody(c,m)}`:`<p class="hint" style="margin:0">아직 글이 없어요. ${m==='claude'?'Claude 에게 「글 써 줘」라고 알려 주세요.':'뮤즈가 글을 쓰면 여기에 보여요.'}</p>`}
+ return `<div class="card" data-sec="done-${m}"><h3>${MK[m]} 글${w.caption?AI:''}${doneTag(c,m)}</h3>${w.caption?`${chkBox([postLen(c,w.caption),...lintRows(c,w.caption)])}<button class="btn" data-ptext="${m}" ${on?'disabled':''}>${on?'✓ 올릴 글로 골랐어요':'이 글로 올리기'}</button><button class="btn line" data-bv="${m}">블로그처럼 보기</button>${capBody(c,m)}`:`<p class="hint" style="margin:0">아직 글이 없어요. ${m==='claude'?'Claude 에게 「글 써 줘」라고 알려 주세요.':'뮤즈가 글을 쓰면 여기에 보여요.'}</p>`}
  ${end?'':`<details class="fold" id="pe_${m}" style="margin-top:12px"><summary>${w.caption?'글 고치기':'글 직접 넣기'}</summary><textarea id="pt_${m}" rows="14" aria-label="${MK[m]} 글" placeholder="글을 붙여 넣으세요">${esc(w.caption)}</textarea><button class="btn sec" data-psave="${m}">글 저장</button></details>`}</div>`;
 }
 const post=c=>postCard(c,maker);
+// 블로그처럼 보기: 올렸을 때의 모양만 확인한다. 사진 자리에는 그 번호 컷의 가이드 그림을 대신 넣는다.
+function blogView(c,text){
+ let title='';const out=[],para=[],flush=()=>{if(para.length)out.push('<p>'+para.splice(0).map(esc).join('<br>')+'</p>')};
+ for(const raw of String(text).split('\n')){
+  const l=raw.trim(),t=/^\[제목\]\s*(.+)/.exec(l)||/^제목\s*:\s*(.+)/.exec(l),p=/^\[\W*(사진|움짤|영상)\D*(\d+)?.*\]$/.exec(l);
+  if(t&&!title){title=t[1];continue}
+  if(!l){flush();continue}
+  if(p){
+   flush();const n=+p[2]||0,shot=arr(c.shots)[n-1],g=n&&GM.map(m=>ideas.find(x=>x.campaign_id===c.id&&x.maker===m&&x.img&&cutPos(c,x)===n)).find(Boolean),cap=(p[1]==='사진'?'사진':p[1])+' 자리'+(shot?' · '+n+'번 '+shot[0]:'');
+   out.push(`<figure>${g?pic(g.img,cap):'<div class="ph">'+esc(cap)+'</div>'}${g?`<figcaption>${esc(cap)}</figcaption>`:''}</figure>`);continue;
+  }
+  if(/^#[^\s#]/.test(l)){flush();out.push(`<span class="tags">${esc(l)}</span>`);continue}
+  if(l.length<45&&/^(■|\d+\.\s|\p{Extended_Pictographic})/u.test(l)){flush();out.push(`<h2>${esc(l.replace(/^■\s*/,''))}</h2>`);continue}
+  para.push(l);
+ }
+ flush();
+ const d=$('bv');d.innerHTML=`<div class="bar"><span>모양 확인용 · 사진은 가이드 그림</span><button data-bvx="1">닫기</button></div><article>${title?`<h1>${esc(title)}</h1>`:''}${out.join('')}</article>`;
+ d.showModal();d.scrollTop=0;showPics();
+}
 function done(c){
  const w=work(c,maker),v=videos(c,maker);
  const top=picked(c)?.m===maker?picked(c):v.at(-1),old=v.filter(x=>x!==top&&x.url!==top.url);
@@ -749,7 +771,7 @@ function studioCard(c){
   return `<details class="cmt fold" id="cs_${esc(x.id)}"><summary style="font-size:16px">${esc(x.title)} <span class="ai">${CS[x.status]||esc(x.status)}</span></summary>
   <small style="margin-left:0">${when(x.created_at)}</small>${x.status==='fix'&&x.review_memo?`<p><b>고쳐 주세요</b> · ${esc(x.review_memo)}</p>`:''}
   ${into.map(m=>stale.includes(m)?`<p class="sndwarn">! ${MK[m]} 칸에 있는 글과 달라요.${isBlog(c)?'':' 바뀐 글을 쓰려면 다시 가져오세요'}</p>`:`<p class="hint" style="font-weight:700">✓ ${MK[m]} 설명글로 가져옴</p>`).join('')}
-  ${t?`${isCsBlog(x)?'<p class="hint" style="font-weight:700">블로그 글</p>':''}${isPhoto(c)?chkBox([postLen(c,t),...lintRows(c,t)]):lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':lanesIn.map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${MK[m]} ${isPhoto(c)?'글로':'설명글로'} ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}${full&&!ban?'<p class="hint">클로드·뮤즈 칸에 이미 글이 있어서 가져오기를 숨겼어요. 쓰려면 그 칸의 글을 먼저 지워 주세요.</p>':''}`:'<p class="hint">설명글도 블로그 글도 없는 초안이에요.</p>'}
+  ${t?`${isCsBlog(x)?'<p class="hint" style="font-weight:700">블로그 글</p>':''}${isPhoto(c)?chkBox([postLen(c,t),...lintRows(c,t)]):lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':lanesIn.map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${MK[m]} ${isPhoto(c)?'글로':'설명글로'} ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}${isBlog(c)&&!ban?`<button class="btn line" data-bvs="${esc(x.id)}">블로그처럼 보기</button>`:''}${full&&!ban?'<p class="hint">클로드·뮤즈 칸에 이미 글이 있어서 가져오기를 숨겼어요. 쓰려면 그 칸의 글을 먼저 지워 주세요.</p>':''}`:'<p class="hint">설명글도 블로그 글도 없는 초안이에요.</p>'}
   ${into.map(m=>`<button class="btn" data-csgo="${m}">${MK[m]} 설명글 확인하러 가기</button>`).join('')}
   <a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a></details>`};
  return `<div class="card" id="studio"><h3>Content Studio 초안</h3>
@@ -792,6 +814,9 @@ document.addEventListener('click',async e=>{
  }
  if(b.dataset.id)return open(b.dataset.id);
  if(!cur)return;
+ if(b.dataset.bvx)return $('bv').close();
+ if(b.dataset.bv)return blogView(cur,work(cur,b.dataset.bv).caption);
+ if(b.dataset.bvs)return blogView(cur,csText(drafts.find(x=>x.id===b.dataset.bvs)));
  if(b.dataset.v!==undefined){view=+b.dataset.v;draw();return goTo('.steps')}
  if(b.dataset.jump){const [k,m]=b.dataset.jump.split('-');if(k!=='talk'){view={guide:0,conti:1,done:2}[k];if(k==='guide')gtab=m;else{maker=m;cmp=false}}keep(draw);if(k==='guide'&&$('guideBox'))$('guideBox').open=true;return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
  if(b.dataset.gopick){view=2;cmp=lanes(cur).length>1;if(picked(cur))maker=picked(cur).m;else if(lanes(cur).length)maker=lanes(cur)[0];keep(draw);return goTo('.steps')}
