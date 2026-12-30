@@ -600,11 +600,13 @@ function schedule(c){
 }
 const pickBadge=x=>x.picked?`<span class="pickd">✓ 채택${x.picked_at?' · '+md(ymdOf(x.picked_at)):''}</span>`:'';
 const ymdOf=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+// 의견: 사람은 보기만 하고, 적기·채택·삭제는 AI(뮤즈·클로드) 계정에만 보인다.
 function talk(c){
- const l=cmts.filter(x=>x.campaign_id===c.id);
- return `<div class="card"><h3 data-sec="talk">의견 나누기 ${l.length||''}${newTag(fresh(c,'talk'),true)}</h3>${l.map(x=>`<div class="cmt${x.picked?' on':''}"><button data-adopt="${x.id}">${x.picked?'채택 취소':'채택'}</button>${canDel(x)?`<button class="del" data-cdel="${x.id}">삭제</button>`:''}${pickBadge(x)}<b>${esc(x.author)}</b>${x.ai?AI:''}<small>${when(x.created_at)}</small>${newOne(c,'talk',x.created_at,x.owner&&x.owner===uid)}<p>${esc(x.body)}</p>${pic(x.img,'의견 그림')}</div>`).join('')||'<p class="hint" style="margin:0 0 8px">촬영 제안이나 콘티 의견을 남겨 주세요.</p>'}
- <p class="hint">작성자 · <b>${esc(myName())}</b> (로그인한 계정)</p>
- <textarea id="cmt" aria-label="의견" placeholder="의견 적기"></textarea>${fileIn('cFile')}<button class="btn" id="cmtBtn">올리기</button></div>`;
+ const l=cmts.filter(x=>x.campaign_id===c.id),ai=mine()?.kind==='ai';
+ if(!l.length&&!ai)return '';
+ return `<details class="card fold" id="talk"><summary>의견 ${l.length}개${newTag(fresh(c,'talk'),true)}</summary><div data-sec="talk">${l.map(x=>`<div class="cmt${x.picked?' on':''}">${ai?`<button data-adopt="${x.id}">${x.picked?'채택 취소':'채택'}</button>${canDel(x)?`<button class="del" data-cdel="${x.id}">삭제</button>`:''}`:''}${pickBadge(x)}<b>${esc(x.author)}</b>${x.ai?AI:''}<small>${when(x.created_at)}</small>${newOne(c,'talk',x.created_at,x.owner&&x.owner===uid)}<p>${esc(x.body)}</p>${pic(x.img,'의견 그림')}</div>`).join('')}</div>
+ ${ai?`<p class="hint">작성자 · <b>${esc(myName())}</b> (로그인한 계정)</p>
+ <textarea id="cmt" aria-label="의견" placeholder="의견 적기"></textarea>${fileIn('cFile','사진 붙이기')}<button class="btn" id="cmtBtn">의견 남기기</button>`:''}</details>`;
 }
 const repoImg=p=>/^guides\/[\w-]+\.svg(\?v=\d+)?$/.test(String(p??''));
 const pic=(p,alt)=>!p?'':repoImg(p)?`<a href="${esc(p)}" target="_blank" rel="noopener"><img class="shot" src="${esc(p)}" alt="${esc(alt)}"></a>`:`<a target="_blank" rel="noopener"><img class="shot" data-path="${esc(p)}" alt="${esc(alt)}"></a>`;
@@ -640,7 +642,7 @@ function guideCard(c){
  const n=cmts.filter(x=>x.campaign_id===c.id).length;
  return `<div class="card"><h3>촬영 목록 의논하기 · ${shots.length}컷</h3><p class="hint" style="margin:0 0 6px">클로드와 뮤즈의 의견을 보고 무엇을 찍을지 정해요. 확정하면 뮤즈가 촬영 가이드를 그려요.</p>
  ${shots.map((x,i)=>`<div class="row"><span class="no">${i+1}</span><div><b>${esc(x[0])}</b>${x[1]?`<div class="hint" style="margin:0">${esc(x[1])}</div>`:''}</div></div>`).join('')}
- <button class="btn line" data-jump="talk">바꿀 컷이 있으면 의견 남기기${n?` (${n})`:''}</button><button class="btn sec" id="okBtn">이 목록으로 확정</button>${l.length?`<p class="hint">올라온 가이드 그림 ${l.length}개는 확정하면 보여요.</p>`:''}</div>`;
+ ${n?`<button class="btn line" data-jump="talk">의견 보기 (${n})</button>`:''}<button class="btn sec" id="okBtn">이 목록으로 확정</button>${l.length?`<p class="hint">올라온 가이드 그림 ${l.length}개는 확정하면 보여요.</p>`:''}</div>`;
 }
 async function upload1(file){
  if(!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error('JPG·PNG·WEBP 그림만 올릴 수 있어요');
@@ -864,7 +866,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.bv)return blogView(cur,work(cur,b.dataset.bv).caption);
  if(b.dataset.bvs)return blogView(cur,csText(drafts.find(x=>x.id===b.dataset.bvs)));
  if(b.dataset.v!==undefined){view=+b.dataset.v;draw();return goTo('.steps')}
- if(b.dataset.jump){const [k]=b.dataset.jump.split('-');if(k!=='talk')view=k==='guide'?guideV(cur):1;keep(draw);if(k==='guide'&&$('guideBox'))$('guideBox').open=true;return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
+ if(b.dataset.jump){const [k]=b.dataset.jump.split('-');if(k!=='talk')view=k==='guide'?guideV(cur):1;keep(draw);if(k==='guide'&&$('guideBox'))$('guideBox').open=true;if(k==='talk'&&$('talk'))$('talk').open=true;return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
  if(b.dataset.ok&&b.dataset.ok.startsWith('rv_'))return addReview(b.dataset.ok,'ok',b);
  if(b.dataset.fix)return addReview(b.dataset.fix,'fix',b);
  if(b.id==='okBtn'){b.disabled=true;await save({shots_ok:ymd()},'촬영 목록을 확정했어요');return keep(draw)}
