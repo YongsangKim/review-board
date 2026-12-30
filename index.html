@@ -31,11 +31,10 @@ main{padding:12px 14px}
 .tag{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--card)}
 .s-wait{background:var(--card)}.s-up{background:var(--bluebg);color:var(--blue)}.s-check{background:var(--yelbg);color:light-dark(#7a5a00,#facd3c)}.s-make{background:var(--bluebg);color:var(--blue)}.s-done{background:var(--yel);color:#141e50}.s-end{background:var(--okbg);color:var(--ok)}
 .dday{background:var(--ink);color:var(--bg)}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:6px 0 14px;position:relative}
-.steps::before{content:"";position:absolute;left:12.5%;right:12.5%;top:17px;height:3px;background:var(--line)}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:6px 0 14px;position:relative}
+.steps::before{content:"";position:absolute;left:10%;right:10%;top:17px;height:3px;background:var(--line)}
 .steps button{position:relative;border:0;background:none;color:var(--sub);padding:0 2px 4px;font:inherit;cursor:pointer;text-align:center}
 .steps small{display:grid;place-items:center;width:36px;height:36px;margin:0 auto 4px;border-radius:50%;background:var(--bg);border:3px solid var(--line);font:400 16px Jua,sans-serif;color:var(--sub)}
-.steps.three{grid-template-columns:repeat(3,minmax(0,1fr))}.steps.three::before{left:16.7%;right:16.7%}
 .steps b{display:block;font-size:13.5px}
 .steps button.past small{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .steps button.cur small{background:var(--yel);border-color:var(--yel);color:#141e50}
@@ -163,11 +162,11 @@ input.t{display:block;width:100%;border:1.5px solid var(--line);background:var(-
 const SB_URL='https://fzbmzennyfttttnfwzuv.supabase.co',SB_KEY='sb_publishable_5HzB2N1DflTxUl2Al5GmvA_w22FnvHu';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'rv_sess'}});
 const COM={'':'확인 전',ok:'상업용 가능 확인',noban:'금지 규정 없음(사용 결정)',no:'상업용 불가'};
-const STEPS=['촬영','콘티','영상','올리기'];
+// 다섯 단계: 선정(-2, 발송 전) → 기획(-1, 배송 중) → 촬영(0) → 영상·글(1) → 올리기(3). 발송되기 전에는 기획하지 않는다.
 // 사진·블로그 캠페인은 콘티와 영상이 없다: 사진(0) → 글(1) → 올리기(3). 고른 글은 pick 에 text:claude / text:muse 로 적는다.
 const isBlog=c=>/블로그/.test(c.platform||'');
 const isPhoto=c=>/블로그|사진/.test(c.platform||'');
-const stepsOf=c=>isPhoto(c)?[[0,'사진'],[1,'글'],[3,'올리기']]:STEPS.map((n,i)=>[i,n]);
+const stepsOf=c=>[[-2,'선정'],[-1,'기획'],[0,'촬영'],[1,isPhoto(c)?'글':'영상'],[3,'올리기']];
 const stepText=(c,s,br)=>{const l=stepsOf(c),i=Math.max(0,l.findIndex(x=>x[0]===s));return br?`${l[i][1]}<small>${i+1}/${l.length}</small>`:`${i+1}/${l.length} ${l[i][1]}`};
 // 담당제: 글과 영상은 한 명이 맡는다(기본 클로드). 카드에서 바꾸면 rules.lead 에 남고, 끝난 카드는 게시한 쪽을 보여 준다.
 const lead=c=>c.status==='end'&&MK[c.posted_maker]?c.posted_maker:MK[c.rules?.lead]?c.rules.lead:picked(c)?.m||'claude';
@@ -176,7 +175,6 @@ const job=c=>isPhoto(c)?'글':'영상';
 const MK={claude:'클로드',muse:'뮤즈'};
 const GM='muse'; // 촬영 가이드 그림은 뮤즈가 맡는다. 클로드가 그린 예전 그림은 DB 에만 두고 보이지 않는다.
 const MS={wait:'작업 전',conti:'콘티 중',fix:'수정 중',done:'완성'};
-const stepOf=s=>({new:0,wait:0,up:1,hold:0,check:1,fix:1,make:1,done:2,end:3})[s]??0;
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const arr=a=>Array.isArray(a)?a:[];
@@ -186,22 +184,27 @@ const dday=s=>{if(!s)return '마감 없음';const [y,m,d]=s.split('-').map(Numbe
 const md=s=>{if(!s)return '-';const [,m,d]=s.split('-');return +m+'월 '+ +d+'일'};
 const work=(c,m)=>works[c.id+'|'+m]||{status:'wait'};
 // 제품 배송: rules.ship = {s:상태, at:바꾼 날, asked:업체에 물어본 날}. 새 카드는 「발송 전」으로 시작하고, 적은 게 없는 예전 카드는 표시해 달라고만 한다. 촬영 전 카드에만 쓴다.
-const SHIP={wait:['발송 전','s-wait'],way:['배송 중','s-check'],got:['받았음','s-end']};
+const SHIP={wait:'발송 전',way:'배송 중',got:'받았음'};
 const ship=c=>{const x=c.rules?.ship||{};return {...x,s:SHIP[x.s]?x.s:''}};
 const shipOn=c=>!draft(c)&&['new','wait'].includes(c.status)&&work(c,lead(c)).status==='wait';
 const noItem=c=>shipOn(c)&&['wait','way'].includes(ship(c).s);
 const shipLate=c=>{const n=daysLeft(c.due);return noItem(c)&&n!==null&&n>=0&&n<=(ship(c).s==='way'?3:7)};
-function shipCard(c){
- if(!shipOn(c))return '';
+// 선정 탭: 제품 상태, 마감 날짜, 업체에 물어본 날.
+function select(c){
  const x=ship(c);
- return `<div class="card" id="ship"><h3>제품이 왔나요?</h3><div class="who-tabs" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0">${Object.keys(SHIP).map(k=>`<button data-ship="${k}" aria-selected="${x.s===k}">${SHIP[k][0]}${x.s===k&&x.at?`<small>${md(x.at)}</small>`:''}</button>`).join('')}</div>${x.s==='got'||!x.s?'':`${x.asked?`<p class="hint" style="font-weight:700">✓ ${md(x.asked)}에 업체에 물어봤어요</p>`:''}<button class="btn line" id="shipAsk">${x.asked?'오늘 다시 물어봤어요':'업체에 물어봤어요'}</button>`}</div>`;
+ return `${shipOn(c)?`<div class="card" id="ship"><h3>제품이 왔나요?</h3><div class="who-tabs" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0">${Object.keys(SHIP).map(k=>`<button data-ship="${k}" aria-selected="${x.s===k}">${SHIP[k]}${x.s===k&&x.at?`<small>${md(x.at)}</small>`:''}</button>`).join('')}</div>
+ <p class="hint">${x.s==='wait'?'기획은 제품이 발송되면 시작해요. 「배송 중」이나 「받았음」을 누르면 다음 단계로 넘어가요.':'잘못 눌렀으면 여기서 다시 고르면 돼요.'}</p>${x.s==='got'||!x.s?'':`${x.asked?`<p class="hint" style="font-weight:700">✓ ${md(x.asked)}에 업체에 물어봤어요</p>`:''}<button class="btn line" id="shipAsk">${x.asked?'오늘 다시 물어봤어요':'업체에 물어봤어요'}</button>`}</div>`:`<div class="card done-box"><b>${x.at&&x.s==='got'?'제품 받은 날 · '+md(x.at):'지난 단계예요'}</b></div>`}
+ ${c.status==='end'?'':`<div class="card"><h3>마감 날짜</h3><input type="date" id="dueIn" aria-label="마감 날짜" value="${esc(c.due||'')}"><button class="btn line" id="dueBtn">마감 날짜 저장</button></div>`}${c.status==='new'?shoot(c):''}`;
 }
-function overall(c){
- if(['new','end','hold'].includes(c.status))return c.status;
- const s=work(c,lead(c)).status;
- return ['check','done','fix','make'].includes(s)?s:c.status;
+// 기획 탭: 촬영 목록 의논 → 확정 → 뮤즈 가이드 그림.
+function plan(c){
+ const box=(b,t)=>`<div class="card done-box"><b>${b}</b><p class="hint">${t}</p></div>`;
+ if(shipOn(c)&&stepNo(c)===-2)return box('아직 발송 전이에요','제품이 발송되면 촬영 목록을 만들어요. 그 전에는 할 일이 없어요.');
+ return (c.status==='new'||!arr(c.shots).length?box('촬영 목록을 만들 차례예요','클로드에게 「촬영 목록 만들어 줘」라고 말해 주세요.'):guideCard(c))+(shipOn(c)&&ship(c).s==='way'?'<div class="card"><h3>제품이 도착했나요?</h3><button class="btn" data-ship="got">받았어요</button></div>':'');
 }
-const stepNo=c=>isPhoto(c)&&c.status!=='end'?(['new','wait','hold'].includes(c.status)?0:picked(c)?3:1):c.status==='end'||c.status!=='hold'&&picked(c)?3:stepOf(overall(c));
+// 촬영 전 카드의 단계는 제품 상태로 정한다. 상태를 안 적은 예전 카드는 촬영 목록 확정 여부로 본다.
+const early=c=>{const x=ship(c).s;return x==='wait'||!x&&c.status==='new'?-2:x==='way'||!c.shots_ok?-1:0};
+const stepNo=c=>c.status==='end'?3:['new','wait','hold'].includes(c.status)&&work(c,lead(c)).status==='wait'?early(c):picked(c)?3:1;
 const draft=c=>c.status==='new'&&(!web(c.url)||!String(c.name??'').trim()||c.name.trim()==='새 캠페인');
 function todo(c){
  const t=baseTodo(c);
@@ -214,10 +217,12 @@ function todo(c){
 }
 function baseTodo(c){
  if(draft(c))return ['사람 · '+(web(c.url)?'제품 이름 확인':'주소가 없어요. 지우고 다시 만들기')];
- if(c.status==='new')return ['클로드 · 촬영 목록 만들기'];
+ if(shipOn(c)&&stepNo(c)===-2)return [...(c.due?[]:['사람 · 마감 날짜 적기']),'발송 소식 기다리기 (기획은 발송되면 시작해요)'];
+ const come=noItem(c)?['사람 · 제품 오면 「받았어요」 누르기']:[];
+ if(c.status==='new')return ['클로드 · 촬영 목록 만들기',...come];
  if(c.status==='hold')return ['보류'];
  if(c.status==='end')return ['끝'];
- if(c.status==='wait'&&work(c,lead(c)).status==='wait')return !c.shots_ok?['사람 · 촬영 목록 의논하고 확정하기']:[...(ideas.some(x=>x.campaign_id===c.id&&x.maker==='muse')?[]:['뮤즈 · 촬영 가이드 그림 만들기']),noItem(c)?'제품 오면 촬영하기':'사람 · 촬영해서 드라이브에 올리고 「올렸어요」 누르기'];
+ if(c.status==='wait'&&work(c,lead(c)).status==='wait')return !c.shots_ok?['사람 · 촬영 목록 의논하고 확정하기',...come]:[...(ideas.some(x=>x.campaign_id===c.id&&x.maker==='muse')?[]:['뮤즈 · 촬영 가이드 그림 만들기']),...come,...noItem(c)?[]:['사람 · 촬영해서 드라이브에 올리고 「올렸어요」 누르기']];
  const p=picked(c),m=lead(c),w=work(c,m),fixing=openFixes(c,m).some(x=>x[0]!=='guide');
  if(p)return fixing?[]:['사람 · '+job(c)+' 올리고 「업로드 완료」 누르기'];
  if(isPhoto(c))return !w.caption?[MK[m]+' · 글 쓰기']:fixing?[]:['사람 · 글 보고 「좋아요」 누르기'];
@@ -272,7 +277,7 @@ const soundWarn=w=>{const v=w.sound?.commercial||'';return v==='no'?'<p class="s
 const soundLine=w=>w.sound?.name?`<p class="hint">소리 · ${esc(w.sound.name)} (${COM[w.sound.commercial||'']})</p>`:'<p class="hint">소리 기록 없음</p>';
 const okLine=w=>w.conti_ok_at?`<p class="hint" style="font-weight:700">✓ 콘티 확정 · ${esc(w.conti_ok_by)} · ${when(w.conti_ok_at)}</p>`:'';
 let GUIDES={};
-fetch('guides/index.json').then(r=>r.ok?r.json():{}).then(g=>{GUIDES=g;if(cur&&view===0)keep(draw)}).catch(()=>{});
+fetch('guides/index.json').then(r=>r.ok?r.json():{}).then(g=>{GUIDES=g;if(cur&&view<=0)keep(draw)}).catch(()=>{});
 const when=t=>{const d=new Date(t);return isNaN(d)?'':(d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 let studio=false,drafts=[],people=[],seen={},visit={},reviews=[],flow=false,ideas=[],uid='',picking=false,cmts=[],list=[],works={},cur=null,view=0,maker='claude',me='';
 const fileIn=(id,t='그림 고르기')=>`<label class="btn line filebtn"><span data-t="${t}">${t}</span><input type="file" id="${id}" aria-label="${t}" accept="image/jpeg,image/png,image/webp"></label>`;
@@ -436,9 +441,9 @@ async function saveRules(c,patch,msg,more){
 function campCard(c){
  const end=c.status==='end',hold=c.status==='hold',i=stepNo(c),n=freshAll(c);
  const due=end?(c.posted_at?`<span class="tag s-end">게시 ${md(c.posted_at)}</span>`:'<span class="tag pick-none">게시일 없음</span>'):`<span class="tag dday">${dday(c.due)}</span>`;
- const ring=end?'<b>완료</b>':hold?'<b>보류</b>':c.status==='new'?'<b>준비</b>':`<b>${stepText(c,i,true)}</b>`;
- return `<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${end?100:hold||c.status==='new'?0:Math.round((stepsOf(c).findIndex(x=>x[0]===i)+1)/stepsOf(c).length*100)}">${ring}</span><span>
-  <div class="tags">${due}${shipOn(c)?`<span class="tag ${ship(c).s?SHIP[ship(c).s][1]:'s-wait'}">제품 ${ship(c).s?SHIP[ship(c).s][0]:'상태 없음'}</span>`:''}${newTag(n,true)}</div>
+ const ring=end?'<b>완료</b>':hold?'<b>보류</b>':draft(c)?'<b>준비</b>':`<b>${stepText(c,i,true)}</b>`;
+ return `<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${end?100:hold||draft(c)?0:Math.round((stepsOf(c).findIndex(x=>x[0]===i)+1)/stepsOf(c).length*100)}">${ring}</span><span>
+  <div class="tags">${due}${newTag(n,true)}</div>
   <div class="t">${esc(c.name)||'이름 없음'}</div>${end?(c.posted_maker?`<div class="d">${MK[c.posted_maker]||''} 버전</div>`:''):''}<div class="d">${esc([c.platform,listExtra(c)].filter(Boolean).join(' · '))}</div>${warns(c).map(x=>`<div class="warns">! ${esc(x)}</div>`).join('')}</span></button>`;
 }
 function home(){
@@ -450,8 +455,8 @@ function home(){
  const cards=l=>`<div class="cards">${l.map(campCard).join('')}</div>`;
  const sec=(t,l)=>l.length?`<h2 class="sech">${t} ${l.length}</h2>${cards(l)}`:'';
  const fold=(id,t,l)=>l.length?`<details class="group" id="${id}"><summary>${t} ${l.length}${newTag(l.flatMap(freshAll))}</summary>${cards(l)}</details>`:'';
- const add=`<details class="addbox fold" id="addFold"${list.length?'':' open'}><summary>+ 새 캠페인 주소 넣기</summary><form id="addForm" novalidate><p class="hint" style="margin:0">선정된 체험단 주소를 붙여 넣으면 Claude 가 촬영 목록을 만들어 카드를 채워요.</p>
-  <input type="url" id="addUrl" aria-label="캠페인 주소" placeholder="https://… 캠페인 주소"><input type="text" id="addName" aria-label="제품 이름" placeholder="제품 이름 (몰라도 괜찮아요)"><button class="btn sec" id="addBtn" type="submit">카드 만들기</button></form></details>`;
+ const add=`<details class="addbox fold" id="addFold"${list.length?'':' open'}><summary>+ 새 캠페인 주소 넣기</summary><form id="addForm" novalidate><p class="hint" style="margin:0">선정되면 주소와 마감 날짜만 넣어 두세요. 기획은 제품이 발송되면 시작해요.</p>
+  <input type="url" id="addUrl" aria-label="캠페인 주소" placeholder="https://… 캠페인 주소"><input type="text" id="addName" aria-label="제품 이름" placeholder="제품 이름 (몰라도 괜찮아요)"><label for="addDue" style="display:block;margin-top:8px;font-size:14px;font-weight:700">마감 날짜</label><input type="date" id="addDue"><button class="btn sec" id="addBtn" type="submit">카드 만들기</button></form></details>`;
  const who=!flow?'<p class="hint">새 글·확인 기록을 쓰려면 supabase/07_review_flow.sql 을 한 번 실행해 주세요.</p>':mine()?.kind==='human'?`<details class="group" id="nameFold"><summary style="font-size:15px">내 이름 · ${esc(myName())}</summary><p class="hint">의견과 확인 기록에 이 이름이 붙어요.</p><input type="text" class="t" id="myName" maxlength="20" aria-label="내 이름" value="${esc(myName())}"><button class="btn line" id="nameBtn">이름 저장</button></details>`:'';
  $('view').innerHTML=add+(list.length?sec('진행 중',active)+sec('준비 중 · 이름이나 주소 없음',blanks)+fold('gHold','보류',hold)+fold('gEnd','업로드 완료',end):`<div class="card done-box"><b>아직 캠페인이 없어요</b><p class="hint">위에 캠페인 주소를 넣으면 카드가 생겨요.</p></div>`)+who;
 }
@@ -469,22 +474,23 @@ addEventListener('popstate',()=>{
  const id=urlC();
  if(id&&list.some(c=>c.id===id))show(id);else toList();
 });
+const guideV=c=>stepNo(c)<0?-1:0;
 function show(id){cur=list.find(c=>c.id===id);visit={};view=stepNo(cur);maker=lead(cur);draw();scrollTo(0,0)}
 function draw(){
  const c=cur,s=stepNo(c),got=arr(c.got),shots=arr(c.shots),photo=isPhoto(c),steps=stepsOf(c);
- if(photo&&view===2)view=1;
+ if(view===2)view=1;
  maker=lead(c);
  $('hd').innerHTML=`<div class="top"><button class="back" id="back">← 목록</button><button id="reload">새로고침</button></div><span class="badge">${esc(c.site)}</span><h1><span>${esc(c.name)}</span></h1><div class="who">${esc(c.brand)} · ${esc(c.platform)} · ${esc(c.length_text)}</div><div class="tags" style="margin-top:6px">${c.shots_ok?`<span class="tag s-end">촬영 목록 확정 ${md(c.shots_ok)}</span>`:''}${c.status==='new'?'':`<span class="tag">${job(c)} 담당 · ${MK[maker]}</span>`}${postedLine(c)?`<span class="tag">${esc(postedLine(c))}</span>`:''}</div>
   <div class="grid"><div><small>단계</small><b>${c.status==='end'?'완료':stepText(c,s)}</b></div>${c.status==='end'?`<div><small>게시일</small><b>${c.posted_at?md(c.posted_at):'없음'}</b></div>`:`<div><small>마감${c.due?' · '+dday(c.due):''}</small><b>${c.due?md(c.due):'없음'}</b></div>`}<div><small>찍은 컷</small><b>${got.filter(Boolean).length}/${shots.length}컷</b></div></div>`;
- const tabNew=i=>{const k=photo?['guide','done'][i]:['guide','conti','done'][i],n=k?secs(c).filter(x=>x.startsWith(k+'-')).flatMap(x=>fresh(c,x)).length:0;return n?`<span class="new" aria-label="새 글 ${n}개">${n}</span>`:''};
+ const tabNew=i=>{const k=i===guideV(c)?['guide']:i===1?['conti','done']:[],n=secs(c).filter(x=>k.includes(x.split('-')[0])).flatMap(x=>fresh(c,x)).length;return n?`<span class="new" aria-label="새 글 ${n}개">${n}</span>`:''};
  const jumps=secs(c).map(k=>[k,visit[c.id+'|'+k]?[]:fresh(c,k)]).filter(x=>x[1].length).map(([k,l])=>{const [a,m]=k.split('-');return `<button data-jump="${k}">${m?MK[m]+' ':''}${SEC[a]} 새 글 ${l.length}개 · ${when(lastT(l))}</button>`}).join('');
- const tabs=`<div class="steps${photo?' three':''}" role="tablist">${steps.map(([i,n],k)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${c.status==='end'||i<s?'past':i===s?'cur':''}"><small>${c.status==='end'||i<s?'✓':k+1}</small><b>${n}</b>${tabNew(i)}</button>`).join('')}</div>`;
+ const tabs=`<div class="steps" role="tablist">${steps.map(([i,n],k)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${c.status==='end'||i<s?'past':i===s?'cur':''}"><small>${c.status==='end'||i<s?'✓':k+1}</small><b>${n}</b>${tabNew(i)}</button>`).join('')}</div>`;
  const w=warns(c);
  // 보류 카드는 맨 위에 되돌리는 버튼을, 진행 중 카드는 맨 아래에 보류 버튼을 둔다.
  const holdBar=c.status==='hold'?`<div class="card manage"><h3>보류 중인 캠페인이에요</h3><p class="hint" style="margin:0">잠시 멈춰 둔 캠페인이에요. 작업 내용과 가이드, 의견은 그대로 남아 있어요.</p><button class="btn" id="resumeBtn">다시 진행하기</button></div>`:'';
  const manageBar=!['new','end','hold'].includes(c.status)?`<div class="card manage"><h3>카드 관리</h3><button class="btn line" data-lead="${other(maker)}">${job(c)} 담당을 ${MK[other(maker)]}로 바꾸기</button><p class="hint">지금은 ${MK[maker]}가 맡고 있어요. 바꿔도 지금까지 만든 것은 「예전 버전」에 남아요.</p><button class="btn line" id="holdBtn">보류로 옮기기</button><p class="hint">잠시 미뤄 둘 캠페인이면 보류로 옮겨요. 작업 내용과 가이드, 의견은 그대로 남아요.</p></div>`:'';
- $('view').innerHTML=noticeBox(c,w)+todoBox(c)+shipCard(c)+holdBar+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs
-  +'<div class="cols"><div>'+(photo&&view===1?post:[shoot,check,done,upload][view])(c)+(!photo&&(view===1||view===2)?soundCard(c,maker):'')+((photo?view===1:view===2)?oldCard(c):'')
+ $('view').innerHTML=noticeBox(c,w)+todoBox(c)+holdBar+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs
+  +'<div class="cols"><div>'+({[-2]:select,[-1]:plan,0:shoot,1:photo?post:make,3:upload}[view])(c)+(view===1?(photo?'':soundCard(c,maker))+oldCard(c):'')
   +'</div><div>'+assets(c)+terms(c)+voiceCard(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>'+manageBar;
  watchSecs();
 }
@@ -514,6 +520,7 @@ function warns(c){
  else if(n!==null&&n<=7&&!noItem(c)&&!has&&['new','wait'].includes(c.status)&&work(c,m).status==='wait')w.push((n?'마감 '+n+'일 전':'오늘 마감')+'인데 작업 전이에요');
  if(has&&got<shots)w.push(`촬영 체크 ${got}/${shots} · 안 찍은 컷이 있는지 확인`);
  if(!has&&c.status==='wait'&&c.day_shoot&&daysLeft(c.day_shoot)<0)w.push('촬영 예정일('+md(c.day_shoot)+')이 지났어요');
+ if(shipOn(c)&&!c.due)w.push('마감 날짜가 비어 있어요');
  if(work(c,m).status==='fix')w.push(MK[m]+' 수정요청 처리 전');
  return w;
 }
@@ -580,7 +587,7 @@ function suggest(c){
  const at=n=>{const [y,m,d]=c.due.split('-').map(Number),x=new Date(y,m-1,d-n),t=x<today()?today():x;return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
  const min=(a,b)=>a<b?a:b,r={},post=c.day_post||at(1),ready=c.day_ready||min(post,at(3)),shootDay=min(ready,at(5));
  if(!c.day_post)r.day_post=post;
- if(!c.day_ready&&stepNo(c)<2)r.day_ready=ready;
+ if(!c.day_ready&&!picked(c)&&work(c,lead(c)).status!=='done')r.day_ready=ready;
  if(!c.day_shoot&&c.status==='wait')r.day_shoot=shootDay;
  for(const k in r)if(r[k]<ymd())delete r[k];
  return r;
@@ -659,7 +666,8 @@ async function remove(table,rows,id,b){
  toast('지웠어요');keep(draw);
 }
 function shoot(c){
- if(c.status==='new')return `<div class="card done-box"><b>준비 중이에요</b><p class="hint">Claude 가 캠페인을 읽고 촬영 목록과 드라이브 폴더를 만들면 여기에 나와요.</p>${c.rules?.source?`<p class="hint" style="color:var(--ok);font-weight:700">✓ 캠페인 원문 확보됨 (${c.rules.source.length.toLocaleString()}자)</p>`:''}<div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">${web(c.url)?`<button class="btn sec" id="fetchSrcBtn">${c.rules?.source?'원문 다시 가져오기':'주소에서 원문 자동 가져오기'}</button>`:''}<button class="btn line" id="delBtn">이 카드 지우기</button></div></div>`;
+ if(view===0&&noItem(c))return `<div class="card done-box"><b>제품이 오면 찍어요</b><p class="hint">받으면 「${ship(c).s==='way'?'기획':'선정'}」 탭에서 받았다고 눌러 주세요.</p></div>`;
+ if(c.status==='new')return `<div class="card done-box"><b>캠페인 정보</b>${c.rules?.source?`<p class="hint" style="color:var(--ok);font-weight:700">✓ 캠페인 원문 확보됨 (${c.rules.source.length.toLocaleString()}자)</p>`:''}<div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px">${web(c.url)?`<button class="btn sec" id="fetchSrcBtn">${c.rules?.source?'원문 다시 가져오기':'주소에서 원문 자동 가져오기'}</button>`:''}<button class="btn line" id="delBtn">이 카드 지우기</button></div></div>`;
  const shots=arr(c.shots),got=arr(c.got),n=got.filter(Boolean).length,locked=c.status!=='wait';
  return `${c.warn?`<div class="tip"><b>꼭 지킬 것</b> ${esc(c.warn)}</div>`:''}
  ${guideCard(c)}
@@ -737,14 +745,21 @@ function blogView(c,text){
  const d=$('bv');d.innerHTML=`<div class="bar"><span>모양 확인용 · 사진은 가이드 그림</span><button data-bvx="1">닫기</button></div><article>${title?`<h1>${esc(title)}</h1>`:''}${out.join('')}</article>`;
  d.showModal();d.scrollTop=0;showPics();
 }
+// 영상 탭: 콘티를 확정하기 전에는 콘티, 영상이 나오면 영상을 먼저 보여 주고 콘티는 접는다. 뮤즈는 등록 칸이 있어 늘 둘 다.
+function make(c){
+ const w=work(c,maker);
+ if(maker==='muse')return check(c)+done(c);
+ if(w.status!=='done'&&!videos(c,maker).length)return check(c);
+ return done(c)+(arr(w.conti).length||w.conti_img?`<details class="card fold" id="contiFold"><summary data-sec="conti-${maker}">콘티 다시 보기</summary>${contiBlock(w)}${okLine(w)}</details>`:'');
+}
 function done(c){
  const w=work(c,maker),v=videos(c,maker);
  const top=picked(c)?.m===maker?picked(c):v.at(-1),old=v.filter(x=>x!==top&&x.url!==top.url);
- const box=v.length?`<div class="card" data-sec="done-${maker}"><h3>${MK[maker]} 완성 영상 <small>${esc(top.name)}</small>${AI}${doneTag(c,maker)}</h3>${videoBox(c,top,true)}</div>${old.map((x,i)=>`<details class="card fold" id="old_${maker}_${i}"><summary>다른 버전 · ${esc(x.name)||i+1}</summary>${videoBox(c,x,true)}</details>`).join('')}`:`<div class="card done-box"><b>${MK[maker]} 영상이 아직 없어요</b>${maker==='claude'?'<p class="hint">「콘티」 탭에서 콘티를 확정하면 만들어져요.</p>':''}</div>`;
+ const box=v.length?`<div class="card" data-sec="done-${maker}"><h3>${MK[maker]} 완성 영상 <small>${esc(top.name)}</small>${AI}${doneTag(c,maker)}</h3>${videoBox(c,top,true)}</div>${old.map((x,i)=>`<details class="card fold" id="old_${maker}_${i}"><summary>다른 버전 · ${esc(x.name)||i+1}</summary>${videoBox(c,x,true)}</details>`).join('')}`:`<div class="card done-box"><b>${MK[maker]} 영상이 아직 없어요</b>${maker==='claude'?'<p class="hint">「영상」 탭에서 콘티를 확정하면 만들어져요.</p>':''}</div>`;
  const add=maker==='muse'?`<form class="addbox" id="museForm"><h3>뮤즈 영상 등록</h3><p class="hint" style="margin:0">드라이브 「완성/뮤즈」에 넣고, 파일의 「링크 복사」로 받은 주소를 붙여 넣으세요.</p>
  <input type="text" id="mvName" aria-label="버전 이름" placeholder="버전 이름 (예: v12)"><input type="url" id="mvUrl" aria-label="드라이브 파일 주소" placeholder="https://drive.google.com/file/d/…"><input type="text" id="mvLen" inputmode="decimal" aria-label="영상 길이(초)" placeholder="영상 길이(초) · 클로드와 같이 검사해요">
  <textarea id="mvCap" aria-label="설명글" placeholder="설명글">${esc(w.caption)}</textarea><div id="mvLint">${lint(c,w.caption)}</div><button class="btn sec" id="mvBtn" type="submit">등록</button></form>`:'';
- return (maker==='muse'?museStatus(w):'')+box+(w.caption||v.length?captionCard(c,maker):'')+add;
+ return box+(w.caption||v.length?captionCard(c,maker):'')+add;
 }
 function upload(c){
  const v=videos(c,lead(c)),end=c.status==='end',p=picked(c);
@@ -753,7 +768,7 @@ function upload(c){
  if(!photo&&!v.length&&!end)return `<div class="card done-box"><b>아직 올릴 영상이 없어요</b></div>`;
  const ug=arr(c.up_got),left=unchecked(c),by=p?vname(p):MK[c.posted_maker]?MK[c.posted_maker]+' 버전':'';
  return (photo?(p?`<div class="card"><h3>올릴 글 · ${MK[p.m]}</h3>${chkBox([postLen(c,work(c,p.m).caption),...lintRows(c,work(c,p.m).caption)])}${capBody(c,p.m)}<button class="btn line" data-v="1">글 고치러 가기</button></div>${c.drive_shoot?`<div class="card"><h3>올릴 사진</h3><a class="btn line" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열기</a></div>`:''}`:''):`<div class="card"><h3>올릴 영상 · ${by?esc(by):'아직 「좋아요」 전이에요'}</h3>${p?videoBox(c,p,false)+soundWarn(work(c,p.m)):''}
- ${v.length&&!end?`<button class="btn ${p?'line':''}" data-v="2">${p?'영상 다시 보기':'영상 보고 「좋아요」 누르기'}</button>`:''}</div>
+ ${v.length&&!end?`<button class="btn ${p?'line':''}" data-v="1">${p?'영상 다시 보기':'영상 보고 「좋아요」 누르기'}</button>`:''}</div>
  ${p?captionCard(c,p.m):''}`)+`${arr(c.upload).length?`<div class="card"><h3>올리기 체크</h3>${arr(c.upload).map((x,i)=>`<div class="row${ug[i]?' done':''}"><input type="checkbox" id="u${i}" data-u="${i}" ${ug[i]?'checked':''}><label for="u${i}">${esc(x)}</label></div>`).join('')}</div>`:''}
  <div class="card"><label for="url" style="font-weight:700;font-size:15px">올린 주소 (필수)</label><input type="url" id="url" placeholder="https://" value="${esc(c.posted_url)}">
  <label for="pdate" style="display:block;margin-top:10px;font-weight:700;font-size:15px">게시일 (필수)</label><input type="date" id="pdate" value="${esc(c.posted_at||(end?'':ymd()))}">
@@ -848,7 +863,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.bv)return blogView(cur,work(cur,b.dataset.bv).caption);
  if(b.dataset.bvs)return blogView(cur,csText(drafts.find(x=>x.id===b.dataset.bvs)));
  if(b.dataset.v!==undefined){view=+b.dataset.v;draw();return goTo('.steps')}
- if(b.dataset.jump){const [k]=b.dataset.jump.split('-');if(k!=='talk')view={guide:0,conti:1,done:2}[k];keep(draw);if(k==='guide'&&$('guideBox'))$('guideBox').open=true;return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
+ if(b.dataset.jump){const [k]=b.dataset.jump.split('-');if(k!=='talk')view=k==='guide'?guideV(cur):1;keep(draw);if(k==='guide'&&$('guideBox'))$('guideBox').open=true;return goTo(document.querySelector(`#view [data-sec="${b.dataset.jump}"]`)?`[data-sec="${b.dataset.jump}"]`:'.steps')}
  if(b.dataset.ok&&b.dataset.ok.startsWith('rv_'))return addReview(b.dataset.ok,'ok',b);
  if(b.dataset.fix)return addReview(b.dataset.fix,'fix',b);
  if(b.id==='okBtn'){b.disabled=true;await save({shots_ok:ymd()},'촬영 목록을 확정했어요');return keep(draw)}
@@ -899,9 +914,11 @@ document.addEventListener('click',async e=>{
  }
  if(b.dataset.ship){
   const k=b.dataset.ship;if(ship(cur).s===k&&ship(cur).at)return;
-  b.disabled=true;if(!await saveRules(cur,o=>({ship:{...o.ship,s:k,at:ymd()}}),'제품 상태를 「'+SHIP[k][0]+'」으로 바꿨어요'))b.disabled=false;
+  b.disabled=true;if(!await saveRules(cur,o=>({ship:{...o.ship,s:k,at:ymd()}}),'제품 상태를 「'+SHIP[k]+'」으로 바꿨어요'))b.disabled=false;
+  if(cur)view=stepNo(cur);
   return cur&&keep(draw);
  }
+ if(b.id==='dueBtn'){const due=$('dueIn').value;if(!due)return toast('마감 날짜를 골라 주세요');b.disabled=true;if(!await save({due},'마감 날짜를 저장했어요'))b.disabled=false;return cur&&keep(draw)}
  if(b.id==='shipAsk'){
   b.disabled=true;if(!await saveRules(cur,o=>({ship:{s:'wait',...o.ship,asked:ymd()}}),'물어본 날짜를 남겼어요'))b.disabled=false;
   return cur&&keep(draw);
@@ -915,12 +932,12 @@ document.addEventListener('click',async e=>{
  }
  if(b.dataset.copy)return copy(work(cur,b.dataset.copy).caption);
  if(b.dataset.capdel)return clearCap(b.dataset.capdel,b);
- if(b.dataset.csgo){view=2;keep(draw);return goTo('.steps')}
+ if(b.dataset.csgo){view=1;keep(draw);return goTo('.steps')}
  if(b.dataset.csin){
   const x=drafts.find(v=>v.id===b.dataset.csin),m=b.dataset.lane,old=work(cur,m).caption,caption=csText(x);
   if(old&&old!==caption&&!await askDelete(`${MK[m]} 칸에 이미 설명글이 있어요. 「${old.slice(0,40)}…」 대신 이 글로 바꿀까요? 되돌릴 수 없어요.`,'바꾸기'))return;
   b.disabled=true;
-  if(await saveWork(m,{caption,content_id:x.id},'가져왔어요 · 확인하거나 고칠 점을 남겨 주세요')){await loadStudio();view=2;keep(draw);return goTo('.steps')}
+  if(await saveWork(m,{caption,content_id:x.id},'가져왔어요 · 확인하거나 고칠 점을 남겨 주세요')){await loadStudio();view=1;keep(draw);return goTo('.steps')}
   b.disabled=false;return;
  }
  if(b.dataset.ms){if(await saveWork('muse',{status:b.dataset.ms},'뮤즈 상태를 바꿨어요'))keep(draw);return}
@@ -1036,13 +1053,13 @@ document.addEventListener('submit',async e=>{
  let fetched=null;
  try{fetched=await fetchCampaignPage(url)}catch{}
  const d=new Date(),id='new-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,6);
- const row={id,url,name:name||(fetched?.title?fetched.title.slice(0,80):'새 캠페인'),status:'new'};
+ const row={id,url,name:name||(fetched?.title?fetched.title.slice(0,80):'새 캠페인'),status:'new',...($('addDue').value?{due:$('addDue').value}:{})};
  row.rules={ship:{s:'wait',at:ymd()},...(fetched?.text?{source:fetched.text}:{})};
  const {error}=await sb.from('rv_campaigns').insert(row);
  $('addBtn').disabled=false;$('addBtn').textContent=prevAdd;
  if(error)return toast('만들지 못했어요 · '+error.message);
- $('addUrl').value=$('addName').value='';$('addFold').open=false;
- toast(fetched?.text?'카드를 만들고 원문을 자동으로 가져왔어요 · Claude 에게 「보드 확인해 줘」':'카드를 만들었어요 · Claude 에게 「보드 확인해 줘」');load();
+ $('addUrl').value=$('addName').value=$('addDue').value='';$('addFold').open=false;
+ toast('카드를 만들었어요 · 발송되면 「배송 중」을 눌러 주세요');load();
 });
 $('login').addEventListener('submit',async e=>{
  e.preventDefault();$('lgErr').textContent='';$('lgBtn').disabled=true;
