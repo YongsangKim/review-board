@@ -35,6 +35,7 @@ main{padding:12px 14px}
 .steps::before{content:"";position:absolute;left:12.5%;right:12.5%;top:17px;height:3px;background:var(--line)}
 .steps button{position:relative;border:0;background:none;color:var(--sub);padding:0 2px 4px;font:inherit;cursor:pointer;text-align:center}
 .steps small{display:grid;place-items:center;width:36px;height:36px;margin:0 auto 4px;border-radius:50%;background:var(--bg);border:3px solid var(--line);font:400 16px Jua,sans-serif;color:var(--sub)}
+.steps.three{grid-template-columns:repeat(3,minmax(0,1fr))}.steps.three::before{left:16.7%;right:16.7%}
 .steps b{display:block;font-size:13.5px}
 .steps button.past small{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .steps button.cur small{background:var(--yel);border-color:var(--yel);color:#141e50}
@@ -161,6 +162,12 @@ const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'rv_sess'}});
 const ST={new:['준비중','s-up'],wait:['촬영대기','s-wait'],up:['올렸음','s-up'],check:['확인대기','s-check'],fix:['수정요청','s-check'],make:['생성중','s-make'],done:['완성','s-done'],end:['업로드완료','s-end'],hold:['보류','s-wait']};
 const COM={'':'확인 전',ok:'상업용 가능 확인',noban:'금지 규정 없음(사용 결정)',no:'상업용 불가'};
 const STEPS=['촬영','확인','완성','올리기'];
+// 사진·블로그 캠페인은 콘티와 영상이 없다: 사진(0) → 글(1) → 올리기(3). 고른 글은 pick 에 text:claude / text:muse 로 적는다.
+const isBlog=c=>/블로그/.test(c.platform||'');
+const isPhoto=c=>/블로그|사진/.test(c.platform||'');
+const stepsOf=c=>isPhoto(c)?[[0,'사진'],[1,'글'],[3,'올리기']]:STEPS.map((n,i)=>[i,n]);
+const stepText=(c,s,br)=>{const l=stepsOf(c),i=Math.max(0,l.findIndex(x=>x[0]===s));return br?`${i+1}/${l.length}<small>${l[i][1]}</small>`:`${i+1}/${l.length} ${l[i][1]}`};
+const texts=c=>Object.keys(MK).filter(m=>work(c,m).caption);
 const MK={claude:'클로드',muse:'뮤즈'};
 const MS={wait:'작업 전',conti:'콘티 중',fix:'수정 중',done:'완성'};
 const LS={conti:'콘티 중',check:'확인대기',fix:'수정요청',make:'생성중',done:'완성'};
@@ -173,13 +180,13 @@ const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth()
 const dday=s=>{if(!s)return '마감 없음';const [y,m,d]=s.split('-').map(Number);const n=Math.round((new Date(y,m-1,d)-today())/864e5);return n>0?'D-'+n:n===0?'D-day':'마감 지남'};
 const md=s=>{if(!s)return '-';const [,m,d]=s.split('-');return +m+'/'+ +d};
 const work=(c,m)=>works[c.id+'|'+m]||{status:'wait'};
-const laneLabel=(c,m)=>(m==='muse'?MS:LS)[work(c,m).status]||LS[work(c,m).status]||(c.status==='up'&&m==='claude'?'콘티 중':'작업 전');
+const laneLabel=(c,m)=>isPhoto(c)?(picked(c)?.m===m?'✓ 올릴 글':work(c,m).fix_req?'수정요청':work(c,m).caption?'글 있음':'글 없음'):(m==='muse'?MS:LS)[work(c,m).status]||LS[work(c,m).status]||(c.status==='up'&&m==='claude'?'콘티 중':'작업 전');
 function overall(c){
  if(['new','end','hold'].includes(c.status))return c.status;
  const s=Object.keys(MK).map(m=>work(c,m).status);
  return ['check','done','fix','make'].find(x=>s.includes(x))||c.status;
 }
-const stepNo=c=>c.status==='end'||c.status!=='hold'&&picked(c)?3:stepOf(overall(c));
+const stepNo=c=>isPhoto(c)&&c.status!=='end'?(['new','wait','hold'].includes(c.status)?0:picked(c)?3:1):c.status==='end'||c.status!=='hold'&&picked(c)?3:stepOf(overall(c));
 const st=c=>ST[overall(c)]||ST.wait;
 const draft=c=>c.status==='new'&&(!web(c.url)||!String(c.name??'').trim()||c.name.trim()==='새 캠페인');
 function todo(c){
@@ -195,6 +202,7 @@ function baseTodo(c){
  if(c.status==='end')return ['끝'];
  if(c.status==='wait'&&Object.keys(MK).every(m=>work(c,m).status==='wait'))return !c.shots_ok?['사람 · 촬영 목록 의논하고 확정하기']:[...(ideas.some(x=>x.campaign_id===c.id)?[]:['Claude · 촬영 가이드 그림 만들기']),'사람 · 촬영해서 드라이브에 올리고 「올렸어요」 누르기'];
  const p=picked(c);
+ if(isPhoto(c))return p?['사람 · '+MK[p.m]+' 글과 사진 올리고 「업로드 완료」 누르기']:[...(texts(c).length?['사람 · 글 보고 올릴 글 고르기']:[]),...Object.keys(MK).filter(m=>!work(c,m).caption).map(m=>MK[m]+' · 글 쓰기')];
  if(p)return ['사람 · '+MK[p.m]+' 영상 올리고 「업로드 완료」 누르기'];
  const a=work(c,'claude'),b=work(c,'muse');
  if(a.status==='done'&&b.status==='done')return ['사람 · 두 버전 비교해서 고르기'];
@@ -218,7 +226,7 @@ function terms(c){
  const r=c.rules||{},row=(k,v)=>v?`<p><b>${k}</b> ${esc(v)}</p>`:'';
  return `<details class="card" id="terms"><summary>캠페인 조건</summary>
  ${c.warn?`<p><b>꼭 지킬 것</b> ${esc(c.warn)}</p>`:''}${web(c.url)?`<a class="btn line" href="${esc(web(c.url))}" target="_blank" rel="noopener">캠페인 페이지 보기</a>`:''}
- ${row('마감',c.due?md(c.due):'')}${row('영상 길이',c.length_text)}${row('필수 해시태그',arr(r.tags).join(' '))}${row('필수 문구',arr(r.phrases).join(', '))}${row('키워드',arr(r.keywords).join(', '))}${row('태그 계정',arr(r.accounts).join(' '))}${row('협찬 표기 위치',r.disclosure_at)}
+ ${row('마감',c.due?md(c.due):'')}${row(isPhoto(c)?'분량':'영상 길이',c.length_text)}${row('필수 해시태그',arr(r.tags).join(' '))}${row('필수 문구',arr(r.phrases).join(', '))}${row('키워드',arr(r.keywords).join(', '))}${row('태그 계정',arr(r.accounts).join(' '))}${row('협찬 표기 위치',r.disclosure_at)}
  <label for="src_${esc(c.id)}" style="display:block;margin-top:12px;font-weight:700;font-size:15px">캠페인 페이지 원문</label><textarea id="src_${esc(c.id)}" rows="6" placeholder="캠페인 페이지의 조건을 그대로 붙여 넣어요">${esc(r.source)}</textarea><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn line" id="srcBtn">원문 저장</button>${web(c.url)?'<button class="btn sec" id="fetchSrcBtn">주소에서 원문 자동 가져오기</button>':''}</div></details>`;
 }
 function soundCard(c,m){
@@ -284,7 +292,7 @@ function openFixes(c,m){
 function unchecked(c){
  const p=flow&&picked(c);if(!p)return [];
  const w=work(c,p.m);
- return [['최종 영상','video',p.url,p.url],['설명글','caption',p.m,w.caption]].filter(x=>x[3]&&!lastRev(c,x[1],x[2],x[3])).map(x=>x[0]);
+ return [...(p.text?[]:[['최종 영상','video',p.url,p.url]]),[p.text?'글':'설명글','caption',p.m,w.caption]].filter(x=>x[3]&&!lastRev(c,x[1],x[2],x[3])).map(x=>x[0]);
 }
 function review(kind,ref,body){
  if(!flow)return '';
@@ -382,8 +390,8 @@ async function save(patch,msg){
 function campCard(c){
  const end=c.status==='end',hold=c.status==='hold',i=stepNo(c),n=freshAll(c);
  const due=end?(c.posted_at?`<span class="tag s-end">게시 ${md(c.posted_at)}</span>`:'<span class="tag pick-none">게시일 없음</span>'):`<span class="tag dday">${dday(c.due)}</span>`;
- const ring=end?'<b>완료</b>':hold?'<b>보류</b>':c.status==='new'?'<b>준비</b>':`<b>${i+1}/4<small>${STEPS[i]}</small></b>`;
- return `<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${end?100:hold||c.status==='new'?0:(i+1)*25}">${ring}</span><span>
+ const ring=end?'<b>완료</b>':hold?'<b>보류</b>':c.status==='new'?'<b>준비</b>':`<b>${stepText(c,i,true)}</b>`;
+ return `<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${end?100:hold||c.status==='new'?0:Math.round((stepsOf(c).findIndex(x=>x[0]===i)+1)/stepsOf(c).length*100)}">${ring}</span><span>
   <div class="tags">${stTag(c)}${end?'':pickTag(c)}${due}${c.platform?`<span class="tag">${esc(c.platform)}</span>`:''}${newTag(n,true)}</div>
   <div class="t">${esc(c.name)||'이름 없음'}</div>${end?(c.posted_maker?`<div class="d">${MK[c.posted_maker]||''} 버전</div>`:''):`<div class="d">다음 할 일 · ${esc(todo(c).join(' / '))}</div>`}${listExtra(c)}${warns(c).map(x=>`<div class="warns">! ${esc(x)}</div>`).join('')}</span></button>`;
 }
@@ -415,18 +423,20 @@ addEventListener('popstate',()=>{
  const id=urlC();
  if(id&&list.some(c=>c.id===id))show(id);else toList();
 });
-function show(id){cur=list.find(c=>c.id===id);visit={};view=stepNo(cur);maker=Object.keys(MK).find(m=>work(cur,m).status!=='wait')||'claude';gtab=Object.keys(MK).find(m=>ideas.some(x=>x.campaign_id===id&&x.maker===m))||'claude';cmp=view===2&&lanes(cur).length>1&&!picked(cur);draw();scrollTo(0,0)}
+function show(id){cur=list.find(c=>c.id===id);visit={};view=stepNo(cur);maker=Object.keys(MK).find(m=>work(cur,m).status!=='wait')||'claude';gtab=Object.keys(MK).find(m=>ideas.some(x=>x.campaign_id===id&&x.maker===m))||'claude';if(isPhoto(cur)&&!work(cur,maker).caption)maker=picked(cur)?.m||texts(cur)[0]||maker;cmp=!picked(cur)&&(isPhoto(cur)?view===1&&texts(cur).length>1:view===2&&lanes(cur).length>1);draw();scrollTo(0,0)}
 function draw(){
- const c=cur,s=stepNo(c),got=arr(c.got),shots=arr(c.shots);
+ const c=cur,s=stepNo(c),got=arr(c.got),shots=arr(c.shots),photo=isPhoto(c),steps=stepsOf(c);
+ if(photo&&view===2)view=1;
  $('hd').innerHTML=`<div class="top"><button class="back" id="back">← 목록</button><button id="reload">새로고침</button></div><span class="badge">${esc(c.site)}</span><h1><span>${esc(c.name)}</span></h1><div class="who">${esc(c.brand)} · ${esc(c.platform)} · ${esc(c.length_text)}</div><div class="tags" style="margin-top:6px">${stTag(c)}${c.shots_ok?`<span class="tag s-end">촬영 목록 확정 ${md(c.shots_ok)}</span>`:''}${pickTag(c)}${postedLine(c)?`<span class="tag">${esc(postedLine(c))}</span>`:''}</div>
-  <div class="grid"><div><small>단계</small><b>${c.status==='end'?'완료':s+1+'/4 '+STEPS[s]}</b></div>${c.status==='end'?`<div><small>게시일</small><b>${c.posted_at?md(c.posted_at):'없음'}</b></div>`:`<div><small>마감</small><b>${c.due?md(c.due)+' · ':''}${dday(c.due)}</b></div>`}<div><small>찍은 컷</small><b>${got.filter(Boolean).length}/${shots.length}컷</b></div></div>`;
- const tabNew=i=>{const k=['guide','conti','done'][i],n=k?Object.keys(MK).flatMap(m=>fresh(c,k+'-'+m)).length:0;return n?`<span class="new" aria-label="새 글 ${n}개">${n}</span>`:''};
+  <div class="grid"><div><small>단계</small><b>${c.status==='end'?'완료':stepText(c,s)}</b></div>${c.status==='end'?`<div><small>게시일</small><b>${c.posted_at?md(c.posted_at):'없음'}</b></div>`:`<div><small>마감</small><b>${c.due?md(c.due)+' · ':''}${dday(c.due)}</b></div>`}<div><small>찍은 컷</small><b>${got.filter(Boolean).length}/${shots.length}컷</b></div></div>`;
+ const tabNew=i=>{const k=photo?['guide','done'][i]:['guide','conti','done'][i],n=k?Object.keys(MK).flatMap(m=>fresh(c,k+'-'+m)).length:0;return n?`<span class="new" aria-label="새 글 ${n}개">${n}</span>`:''};
  const jumps=secs().map(k=>[k,visit[c.id+'|'+k]?[]:fresh(c,k)]).filter(x=>x[1].length).map(([k,l])=>{const [a,m]=k.split('-');return `<button data-jump="${k}">${m?MK[m]+' ':''}${SEC[a]} 새 글 ${l.length}개 · ${when(lastT(l))}</button>`}).join('');
- const tabs=`<div class="steps" role="tablist">${STEPS.map((n,i)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${c.status==='end'||i<s?'past':i===s?'cur':''}"><small>${c.status==='end'||i<s?'✓':i+1}</small><b>${n}</b>${tabNew(i)}</button>`).join('')}</div>`;
- const who=view>0&&view<3&&c.status!=='new'?`<div class="who-tabs" role="tablist">${Object.keys(MK).map(m=>`<button role="tab" data-m="${m}" aria-selected="${!(cmp&&view===2)&&maker===m}">${MK[m]}<small>${laneLabel(c,m)}</small></button>`).join('')}${view===2&&lanes(c).length>1?`<button role="tab" data-cmp="1" aria-selected="${cmp}" style="grid-column:1/-1">두 버전 비교</button>`:''}</div>`:'';
- const w=warns(c),comparing=cmp&&view===2&&lanes(c).length>1;
+ const tabs=`<div class="steps${photo?' three':''}" role="tablist">${steps.map(([i,n],k)=>`<button role="tab" data-v="${i}" aria-selected="${view===i}" class="${c.status==='end'||i<s?'past':i===s?'cur':''}"><small>${c.status==='end'||i<s?'✓':k+1}</small><b>${n}</b>${tabNew(i)}</button>`).join('')}</div>`;
+ const canCmp=photo?view===1&&texts(c).length>1:view===2&&lanes(c).length>1,comparing=cmp&&canCmp;
+ const who=view>0&&view<3&&c.status!=='new'?`<div class="who-tabs" role="tablist">${Object.keys(MK).map(m=>`<button role="tab" data-m="${m}" aria-selected="${!comparing&&maker===m}">${MK[m]}<small>${laneLabel(c,m)}</small></button>`).join('')}${canCmp?`<button role="tab" data-cmp="1" aria-selected="${cmp}" style="grid-column:1/-1">${photo?'두 글 비교':'두 버전 비교'}</button>`:''}</div>`:'';
+ const w=warns(c);
  $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+todoBox(c)+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs+who
-  +'<div class="cols"><div>'+(comparing?compare(c):[shoot,check,done,upload][view](c))+(view===1||view===2&&!comparing?soundCard(c,maker):'')
+  +'<div class="cols"><div>'+(comparing?(photo?`<div class="cmp">${texts(c).map(m=>postCard(c,m)).join('')}</div>`:compare(c)):(photo&&view===1?post:[shoot,check,done,upload][view])(c))+(!photo&&(view===1||view===2&&!comparing)?soundCard(c,maker):'')
   +'</div><div>'+assets(c)+terms(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>';
  watchSecs();
 }
@@ -447,15 +457,15 @@ function videoBox(c,v,pickable){
  ${pickable?`${soundWarn(work(c,v.m))}<button class="btn" data-choose="${esc(v.url)}" ${on?'disabled':''}>${on?'✓ 올릴 영상으로 선택함':esc(vname(v))+' 선택'}</button>`:''}${review('video',v.url,v.url)}`;
 }
 const lanes=c=>Object.keys(MK).filter(m=>videos(c,m).length);
-const picked=c=>allVideos(c).find(v=>v.url===c.pick);
+const picked=c=>isPhoto(c)?(m=>m&&work(c,m).caption?{m,name:'글',url:c.pick,text:1}:undefined)((/^text:(claude|muse)$/.exec(c.pick||'')||[])[1]):allVideos(c).find(v=>v.url===c.pick);
 function pickTag(c){
- if(!allVideos(c).length)return '';
+ if(!(isPhoto(c)?texts(c):allVideos(c)).length)return '';
  const p=picked(c);return p?`<span class="tag s-done">${MK[p.m]} 선택</span>`:`<span class="tag ${lanes(c).length>1?'pick-none':''}">선택 미정</span>`;
 }
 function daysLeft(s){if(!s)return null;const [y,m,d]=s.split('-').map(Number);return Math.round((new Date(y,m-1,d)-today())/864e5)}
 function warns(c){
  if(['hold','end'].includes(c.status))return [];
- const w=[],n=daysLeft(c.due),has=allVideos(c).length,got=arr(c.got).filter(Boolean).length,shots=arr(c.shots).length;
+ const w=[],n=daysLeft(c.due),has=(isPhoto(c)?texts(c):allVideos(c)).length,got=arr(c.got).filter(Boolean).length,shots=arr(c.shots).length;
  if(n!==null&&n<0)w.push('마감이 지났어요');
  else if(n!==null&&n<=7&&!has&&['new','wait'].includes(c.status)&&Object.keys(MK).every(m=>work(c,m).status==='wait'))w.push((n?'마감 '+n+'일 전':'오늘 마감')+'인데 작업 전이에요');
  if(has&&got<shots)w.push(`촬영 체크 ${got}/${shots} · 안 찍은 컷이 있는지 확인`);
@@ -506,7 +516,7 @@ const doneTag=(c,m)=>newTag(fresh(c,'done-'+m),true);
 const capName=w=>w.content_id?'가져온 글':'설명글';
 function capBody(c,m){
  const w=work(c,m);
- return w.caption?`<pre class="copy" style="margin-top:10px">${esc(w.caption)}</pre><div class="btns"><button class="btn line" data-copy="${m}">설명글 복사</button>${c.status==='end'?'':`<button class="btn line bad" data-capdel="${m}" aria-label="${capName(w)} 지우기">지우기</button>`}</div>${review('caption',m,w.caption)}`:'<p class="hint">설명글이 아직 없어요</p>';
+ return w.caption?`<pre class="copy" style="margin-top:10px">${esc(w.caption)}</pre><div class="btns"><button class="btn line" data-copy="${m}">${isPhoto(c)?'글':'설명글'} 복사</button>${c.status==='end'?'':`<button class="btn line bad" data-capdel="${m}" aria-label="${capName(w)} 지우기">지우기</button>`}</div>${review('caption',m,w.caption)}`:'<p class="hint">설명글이 아직 없어요</p>';
 }
 function compare(c){
  const p=picked(c);
@@ -553,8 +563,6 @@ const cutPos=(c,x)=>!linked(c)?x.cut:x.cut_id?arr(c.shots).findIndex(s=>s[2]===x
 // 촬영 가이드 상자를 접었는지 캠페인마다 이 기기에 기억한다.
 const guideShut=id=>{try{return localStorage.getItem('rv_shut_'+id)==='1'}catch{return false}};
 document.addEventListener('toggle',e=>{if(e.target.id==='guideBox'&&cur)try{localStorage.setItem('rv_shut_'+cur.id,e.target.open?'0':'1')}catch{}},true);
-const isBlog=c=>/블로그/.test(c.platform||'');
-const isPhoto=c=>/블로그|사진/.test(c.platform||'');
 function guideCard(c){
  const all=ideas.filter(x=>x.campaign_id===c.id),l=all.filter(x=>x.maker===gtab),shots=arr(c.shots),got=arr(c.got),sec='guide-'+gtab;
  const at=x=>{const n=cutPos(c,x);return n>shots.length?-1:n},of=n=>l.filter(x=>at(x)===n);
@@ -611,9 +619,9 @@ function shoot(c){
  return `${c.warn?`<div class="tip"><b>꼭 지킬 것</b> ${esc(c.warn)}</div>`:''}
  ${guideCard(c)}
  <div class="card"><h3>다 찍었으면</h3>
- ${c.drive_shoot?`<a class="btn sec" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열어 올리기</a><p class="hint">드라이브 앱에서 폴더가 열리면 + 를 눌러 영상을 고르세요.</p>`:''}
+ ${c.drive_shoot?`<a class="btn sec" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열어 올리기</a><p class="hint">드라이브 앱에서 폴더가 열리면 + 를 눌러 ${isPhoto(c)?'사진':'영상'}을 고르세요.</p>`:''}
  <label for="feel" style="display:block;margin-top:14px;font-weight:700;font-size:15px">써 보고 느낀 점 한두 줄 (선택)</label>
- <textarea id="feel" placeholder="마무리 자막에 그대로 들어가요">${esc(c.feel)}</textarea>
+ <textarea id="feel" placeholder="${isPhoto(c)?'AI가 이 내용으로 글을 써요':'마무리 자막에 그대로 들어가요'}">${esc(c.feel)}</textarea>
  ${locked?`<button class="btn line" id="feelBtn">느낀 점만 저장</button>`:''}
  <button class="btn" id="upBtn" ${locked?'disabled':''}>${locked?'올렸다고 알렸어요':`올렸어요 (${n}/${shots.length}컷 체크)`}</button>
  </div>`;
@@ -654,6 +662,17 @@ function check(c){
  <button class="btn line" id="fixBtn">수정 요청 보내기</button></div>`:`<div class="card done-box"><b>${{fix:'고친 콘티 만드는 중',make:'영상 만드는 중',done:'생성 완료'}[w.status]}</b>${w.status!=='done'?'<p class="hint">다 되면 화면이 바뀌어요. 새로고침해 보세요.</p>':''}</div>`}`;
 }
 const captionCard=(c,m)=>`<div class="card"><h3>${MK[m]} 설명글${AI}</h3>${sameChecks(c,m)}${capBody(c,m)}</div>`;
+// 제목·사진 자리 표시([제목] [사진: …])와 해시태그 줄은 빼고 센다.
+function postLen(c,t){
+ const b=String(t).split('\n').filter(l=>!/^\s*\[(제목|사진|움짤)/.test(l)&&!/^\s*#/.test(l)).join('\n').trim(),all=b.length,no=b.replace(/\s/g,'').length,min=+(/글\s*([\d,]+)\s*자/.exec(c.length_text||'')||[])[1]?.replace(/,/g,'')||0,n=x=>x.toLocaleString();
+ return [min?(no>=min?1:all>=min?null:0):null,`글자 수 ${n(all)}자 · 공백 빼면 ${n(no)}자${min?` (조건 ${n(min)}자 이상)`:''}`];
+}
+function postCard(c,m){
+ const w=work(c,m),on=picked(c)?.m===m,end=c.status==='end';
+ return `<div class="card" data-sec="done-${m}"><h3>${MK[m]} 글${w.caption?AI:''}${doneTag(c,m)}</h3>${w.caption?`${chkBox([postLen(c,w.caption),...lintRows(c,w.caption)])}<button class="btn" data-ptext="${m}" ${on?'disabled':''}>${on?'✓ 올릴 글로 골랐어요':'이 글로 올리기'}</button>${capBody(c,m)}`:`<p class="hint" style="margin:0">아직 글이 없어요. ${m==='claude'?'Claude 에게 「글 써 줘」라고 알려 주세요.':'뮤즈가 글을 쓰면 여기에 보여요.'}</p>`}
+ ${end?'':`<details class="fold" id="pe_${m}" style="margin-top:12px"><summary>${w.caption?'글 고치기':'글 직접 넣기'}</summary><textarea id="pt_${m}" rows="14" aria-label="${MK[m]} 글" placeholder="글을 붙여 넣으세요">${esc(w.caption)}</textarea><button class="btn sec" data-psave="${m}">글 저장</button></details>`}</div>`;
+}
+const post=c=>postCard(c,maker);
 function done(c){
  const w=work(c,maker),v=videos(c,maker);
  const top=picked(c)?.m===maker?picked(c):v.at(-1),old=v.filter(x=>x!==top&&x.url!==top.url);
@@ -665,12 +684,13 @@ function done(c){
 }
 function upload(c){
  const v=allVideos(c),end=c.status==='end',p=picked(c);
- if(!v.length&&!end)return `<div class="card done-box"><b>아직 올릴 영상이 없어요</b></div>`;
+ const photo=isPhoto(c);
+ if(photo&&!p&&!end)return `<div class="card done-box"><b>올릴 글을 먼저 골라 주세요</b><button class="btn" data-v="1">글 고르러 가기</button></div>`;
+ if(!photo&&!v.length&&!end)return `<div class="card done-box"><b>아직 올릴 영상이 없어요</b></div>`;
  const ug=arr(c.up_got),left=unchecked(c),by=p?vname(p):MK[c.posted_maker]?MK[c.posted_maker]+' 버전':'';
- return `<div class="card"><h3>올릴 영상 · ${by?esc(by):'아직 안 골랐어요'}</h3>${p?videoBox(c,p,false)+soundWarn(work(c,p.m)):''}
+ return (photo?(p?`<div class="card"><h3>올릴 글 · ${MK[p.m]}</h3>${chkBox([postLen(c,work(c,p.m).caption),...lintRows(c,work(c,p.m).caption)])}${capBody(c,p.m)}<button class="btn line" data-v="1">다른 글로 바꾸기</button></div>${c.drive_shoot?`<div class="card"><h3>올릴 사진</h3><a class="btn line" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열기</a></div>`:''}`:''):`<div class="card"><h3>올릴 영상 · ${by?esc(by):'아직 안 골랐어요'}</h3>${p?videoBox(c,p,false)+soundWarn(work(c,p.m)):''}
  ${v.length?`<button class="btn ${p?'line':''}" data-gopick="1">${p?'「완성」 탭에서 바꾸기':'「완성」 탭에서 고르기'}</button>`:''}</div>
- ${p?captionCard(c,p.m):''}
- ${arr(c.upload).length?`<div class="card"><h3>올리기 체크</h3>${arr(c.upload).map((x,i)=>`<div class="row${ug[i]?' done':''}"><input type="checkbox" id="u${i}" data-u="${i}" ${ug[i]?'checked':''}><label for="u${i}">${esc(x)}</label></div>`).join('')}</div>`:''}
+ ${p?captionCard(c,p.m):''}`)+`${arr(c.upload).length?`<div class="card"><h3>올리기 체크</h3>${arr(c.upload).map((x,i)=>`<div class="row${ug[i]?' done':''}"><input type="checkbox" id="u${i}" data-u="${i}" ${ug[i]?'checked':''}><label for="u${i}">${esc(x)}</label></div>`).join('')}</div>`:''}
  <div class="card"><label for="url" style="font-weight:700;font-size:15px">올린 주소 (필수)</label><input type="url" id="url" placeholder="https://" value="${esc(c.posted_url)}">
  <label for="pdate" style="display:block;margin-top:10px;font-weight:700;font-size:15px">게시일 (필수)</label><input type="date" id="pdate" value="${esc(c.posted_at||(end?'':ymd()))}">
  ${end&&!c.posted_at?'<p class="sndwarn">! 게시일이 비어 있어요</p>':''}${left.length?`<p class="sndwarn">! 아직 확인 안 함: ${left.join(', ')}</p>`:''}
@@ -795,6 +815,13 @@ document.addEventListener('click',async e=>{
  }
  if(b.dataset.m){maker=b.dataset.m;cmp=false;view=view||1;return keep(draw)}
  if(b.dataset.cmp){cmp=true;return keep(draw)}
+ if(b.dataset.ptext){const m=b.dataset.ptext;b.disabled=true;if(await save({pick:'text:'+m},MK[m]+' 글로 골랐어요 · 「올리기」에서 올려 주세요')){maker=m;cmp=false}return keep(draw)}
+ if(b.dataset.psave){
+  const m=b.dataset.psave,caption=$('pt_'+m).value.trim(),w=work(cur,m);
+  if(!caption)return toast('글을 넣어 주세요');if(caption===w.caption)return toast('바뀐 내용이 없어요');
+  b.disabled=true;if(await saveWork(m,{caption,...(w.content_id?{content_id:null}:{})},'글을 저장했어요')){$('pt_'+m).value=$('pt_'+m).defaultValue;$('pe_'+m).open=false}
+  b.disabled=false;return keep(draw);
+ }
  if(b.dataset.choose){b.disabled=true;const v=allVideos(cur).find(x=>x.url===b.dataset.choose);await save({pick:v.url,...(cur.status==='end'?{posted_maker:v.m}:{})},'선택했어요 · 「올리기」에도 반영돼요');return keep(draw)}
  if(b.dataset.copy)return copy(work(cur,b.dataset.copy).caption);
  if(b.dataset.capdel)return clearCap(b.dataset.capdel,b);
@@ -829,7 +856,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='upBtn'){
   const n=arr(cur.got).filter(Boolean).length,all=arr(cur.shots).length;
   if(n<all&&!await askDelete(`${all}컷 중 ${n}컷만 체크했어요. 그래도 올렸다고 알릴까요?`,'올렸어요'))return;
-  b.disabled=true;if(await save({status:'up',feel:$('feel').value,next_text:''},'알렸어요 · Claude 가 콘티를 만들어요')){view=1}draw()}
+  b.disabled=true;if(await save({status:'up',feel:$('feel').value,next_text:''},isPhoto(cur)?'알렸어요 · 이제 글을 준비해요':'알렸어요 · Claude 가 콘티를 만들어요')){view=1}draw()}
  if(b.id==='feelBtn'){await save({feel:$('feel').value},'느낀 점을 저장했어요')}
  if(b.id==='mkBtn'){b.disabled=true;await saveWork('claude',{status:'make',...okPatch()},'콘티를 확정하고 생성을 요청했어요');draw()}
  if(b.id==='muOk'){b.disabled=true;await saveWork('muse',okPatch(),'콘티를 확정했어요');return keep(draw)}
@@ -859,6 +886,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='delBtn'){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='한 번 더 누르면 지워요';return}const {error}=await sb.from('rv_campaigns').delete().eq('id',cur.id);if(error)return toast('지우지 못했어요 · '+error.message);toast('지웠어요');cur=null;return load()}
  if(b.id==='endBtn'){
   const p=picked(cur),m=p?.m||cur.posted_maker,url=goodUrl($('url').value),date=$('pdate').value;
+  if(isPhoto(cur)&&!m)return toast('「글」에서 올릴 글을 먼저 골라 주세요');
   if(!m&&allVideos(cur).length)return toast('「완성」 탭에서 올린 영상을 먼저 골라 주세요');
   if(!url){$('url').focus();return toast('올린 주소를 정확히 넣어 주세요')}
   if(!date){$('pdate').focus();return toast('게시일을 넣어 주세요')}
