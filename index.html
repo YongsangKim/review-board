@@ -444,9 +444,12 @@ function draw(){
  const canCmp=photo?view===1&&texts(c).length>1:view===2&&lanes(c).length>1,comparing=cmp&&canCmp;
  const who=view>0&&view<3&&c.status!=='new'?`<div class="who-tabs" role="tablist">${Object.keys(MK).map(m=>`<button role="tab" data-m="${m}" aria-selected="${!comparing&&maker===m}">${MK[m]}<small>${laneLabel(c,m)}</small></button>`).join('')}${canCmp?`<button role="tab" data-cmp="1" aria-selected="${cmp}" style="grid-column:1/-1">${photo?'두 글 비교':'두 버전 비교'}</button>`:''}</div>`:'';
  const w=warns(c);
- $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+todoBox(c)+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs+who
+ // 보류 카드는 맨 위에 되돌리는 버튼을, 진행 중 카드는 맨 아래에 보류 버튼을 둔다.
+ const holdBar=c.status==='hold'?`<div class="card manage"><h3>보류 중인 캠페인이에요</h3><p class="hint" style="margin:0">잠시 멈춰 둔 캠페인이에요. 작업 내용과 가이드, 의견은 그대로 남아 있어요.</p><button class="btn" id="resumeBtn">다시 진행하기</button></div>`:'';
+ const manageBar=!['new','end','hold'].includes(c.status)?`<div class="card manage"><h3>카드 관리</h3><button class="btn line" id="holdBtn">보류로 옮기기</button><p class="hint">잠시 미뤄 둘 캠페인이면 보류로 옮겨요. 작업 내용과 가이드, 의견은 그대로 남아요.</p></div>`:'';
+ $('view').innerHTML=(w.length?`<div class="warnbox">${w.map(x=>'! '+esc(x)).join('<br>')}</div>`:'')+todoBox(c)+holdBar+(jumps?`<div class="jump">${jumps}</div>`:'')+tabs+who
   +'<div class="cols"><div>'+(comparing?(photo?`<div class="cmp">${texts(c).map(m=>postCard(c,m)).join('')}</div>`:compare(c)):(photo&&view===1?post:[shoot,check,done,upload][view])(c))+(!photo&&(view===1||view===2&&!comparing)?soundCard(c,maker):'')
-  +'</div><div>'+assets(c)+terms(c)+voiceCard(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>';
+  +'</div><div>'+assets(c)+terms(c)+voiceCard(c)+studioCard(c)+schedule(c)+talk(c)+'</div></div>'+manageBar;
  watchSecs();
 }
 const web=u=>{const s=String(u??'').trim();return !s?'':/^https?:\/\//i.test(s)?s:/^[a-z][a-z0-9+.-]*:/i.test(s)?'':'https://'+s};
@@ -914,6 +917,8 @@ document.addEventListener('click',async e=>{
   catch(err){b.disabled=false;b.textContent='이 그림으로 저장';return toast('올리지 못했어요 · '+err.message)}
  }
  if(b.id==='fixBtn'){const t=$('fix').value.trim();if(!t)return toast('고칠 내용을 적어 주세요');b.disabled=true;await saveWork('claude',{status:'fix',fix_req:t},'수정 요청을 보냈어요');draw()}
+ if(b.id==='holdBtn'){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='한 번 더 누르면 보류로 옮겨요';return}b.disabled=true;if(await save({status:'hold',next_text:''},'보류로 옮겼어요'))draw();else b.disabled=false;return}
+ if(b.id==='resumeBtn'){b.disabled=true;if(await save({status:'wait',next_text:''},'다시 진행 중으로 옮겼어요'))draw();else b.disabled=false;return}
  if(b.id==='delBtn'){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='한 번 더 누르면 지워요';return}const {error}=await sb.from('rv_campaigns').delete().eq('id',cur.id);if(error)return toast('지우지 못했어요 · '+error.message);toast('지웠어요');cur=null;return load()}
  if(b.id==='endBtn'){
   const p=picked(cur),m=p?.m||cur.posted_maker,url=goodUrl($('url').value),date=$('pdate').value;
