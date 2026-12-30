@@ -244,7 +244,7 @@ function assets(c){
  const f=[['캠페인 폴더',folder(c.drive_root)],['촬영',folder(c.drive_shoot)],['완성',folder(c.drive_done)]].filter(x=>x[1]);
  const file=fileLink(c.thumb_url);
  const linkedDraft=drafts.find(x=>x.campaign_id===c.id&&x.status!=='archived');
- const thumbStudioHref=linkedDraft?`${STUDIO}?content=${encodeURIComponent(linkedDraft.id)}&mode=thumbnail`:`${STUDIO}?campaign=${encodeURIComponent(c.id)}`;
+ const thumbStudioHref=linkedDraft?`${STUDIO}?content=${encodeURIComponent(linkedDraft.id)}&mode=thumbnail`:`${STUDIO}?mode=thumbnail&targetCampaign=${encodeURIComponent(c.id)}`;
  return `<details class="card fold" id="assets"><summary>썸네일 · 폴더${c.thumb?'':' <span class="hint">썸네일 없음</span>'}</summary>${f.length?`<div class="folders">${f.map(x=>`<a class="btn line" href="${esc(x[1])}" target="_blank" rel="noopener">${x[0]}</a>`).join('')}</div>`:''}
  <div class="thumbrow${isPhoto(c)?' photo':''}${isBlog(c)?' blog':''}">${c.thumb?`<a target="_blank" rel="noopener"><img data-path="${esc(c.thumb)}" alt="썸네일"></a>`:'<div class="noimg">썸네일<br>없음</div>'}<div><b style="font:400 18px Jua,sans-serif">썸네일</b>${file?`<a class="btn line" href="${esc(file)}" target="_blank" rel="noopener">드라이브 파일 열기</a>`:''}<a class="btn sec" href="${thumbStudioHref}" target="_blank" rel="noopener">Studio 썸네일 생성</a>${fileIn('thFile','썸네일 업로드')}<button class="btn" id="thBtn" hidden>이 그림으로 저장</button></div></div></details>`;
 }
