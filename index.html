@@ -106,7 +106,7 @@ dialog{width:min(320px,90vw);border:0;border-radius:18px;padding:18px;background
 .todo{border:2px solid var(--ink);border-radius:14px;padding:9px 14px;margin:0 0 10px;font-size:14.5px}.todo b{font:400 16px Jua,sans-serif;display:block}
 .folders{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;margin-top:10px}.folders .btn{margin-top:0;padding:7px 4px;font-size:14.5px}.folders a.btn::after{display:none}
 .thumbrow{display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;align-items:start;margin-top:16px}.thumbrow img,.thumbrow .noimg{width:88px;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:var(--line);display:grid;place-items:center;font-size:11px;color:var(--sub);text-align:center}
-.thumbrow.photo{grid-template-columns:117px minmax(0,1fr);gap:12px}.thumbrow.photo img,.thumbrow.photo .noimg{width:117px;aspect-ratio:3/4;object-fit:contain}@media (max-width:420px){.thumbrow.photo .btn{font-size:14px;padding-inline:6px}}
+.thumbrow.photo{grid-template-columns:117px minmax(0,1fr);gap:12px}.thumbrow.photo img,.thumbrow.photo .noimg{width:117px;aspect-ratio:3/4;object-fit:contain}.thumbrow.blog img,.thumbrow.blog .noimg{aspect-ratio:1}@media (max-width:420px){.thumbrow.photo .btn{font-size:14px;padding-inline:6px}}
 details.card summary{cursor:pointer;font:400 18px/1.3 Jua,sans-serif}details.card p{margin:8px 0 0;font-size:14.5px;overflow-wrap:anywhere;white-space:pre-wrap}
 .read{font-size:12px;font-weight:700;color:var(--blue);margin-left:6px}
 .ring b{align-content:center;line-height:1.1}.ring small{font-size:10.5px;color:var(--sub)}
@@ -211,7 +211,7 @@ function assets(c){
  const linkedDraft=drafts.find(x=>x.campaign_id===c.id&&x.status!=='archived');
  const thumbStudioHref=linkedDraft?`${STUDIO}?content=${encodeURIComponent(linkedDraft.id)}&mode=thumbnail`:`${STUDIO}?campaign=${encodeURIComponent(c.id)}`;
  return `<details class="card fold" id="assets"><summary>썸네일 · 폴더${c.thumb?'':' <span class="hint">썸네일 없음</span>'}</summary>${f.length?`<div class="folders">${f.map(x=>`<a class="btn line" href="${esc(x[1])}" target="_blank" rel="noopener">${x[0]}</a>`).join('')}</div>`:''}
- <div class="thumbrow${isPhoto(c)?' photo':''}">${c.thumb?`<a target="_blank" rel="noopener"><img data-path="${esc(c.thumb)}" alt="썸네일"></a>`:'<div class="noimg">썸네일<br>없음</div>'}<div><b style="font:400 18px Jua,sans-serif">썸네일</b><p class="hint">두 버전 모두 맨 앞에 이 그림을 써요.</p>${file?`<a class="btn line" href="${esc(file)}" target="_blank" rel="noopener">드라이브 파일 열기</a>`:''}<a class="btn sec" href="${thumbStudioHref}" target="_blank" rel="noopener">Studio에서 썸네일 만들기</a>${fileIn('thFile',c.thumb?'썸네일 바꾸기':'썸네일 그림 고르기')}<button class="btn" id="thBtn" hidden>이 그림으로 저장</button></div></div>${c.thumb?review('thumb','thumb',c.thumb):''}</details>`;
+ <div class="thumbrow${isPhoto(c)?' photo':''}${isBlog(c)?' blog':''}">${c.thumb?`<a target="_blank" rel="noopener"><img data-path="${esc(c.thumb)}" alt="썸네일"></a>`:'<div class="noimg">썸네일<br>없음</div>'}<div><b style="font:400 18px Jua,sans-serif">썸네일</b><p class="hint">두 버전 모두 맨 앞에 이 그림을 써요.</p>${file?`<a class="btn line" href="${esc(file)}" target="_blank" rel="noopener">드라이브 파일 열기</a>`:''}<a class="btn sec" href="${thumbStudioHref}" target="_blank" rel="noopener">Studio에서 썸네일 만들기</a>${fileIn('thFile',c.thumb?'썸네일 바꾸기':'썸네일 그림 고르기')}<button class="btn" id="thBtn" hidden>이 그림으로 저장</button></div></div>${c.thumb?review('thumb','thumb',c.thumb):''}</details>`;
 }
 function terms(c){
  if(c.status==='new')return '';
@@ -553,6 +553,7 @@ const cutPos=(c,x)=>!linked(c)?x.cut:x.cut_id?arr(c.shots).findIndex(s=>s[2]===x
 // 촬영 가이드 상자를 접었는지 캠페인마다 이 기기에 기억한다.
 const guideShut=id=>{try{return localStorage.getItem('rv_shut_'+id)==='1'}catch{return false}};
 document.addEventListener('toggle',e=>{if(e.target.id==='guideBox'&&cur)try{localStorage.setItem('rv_shut_'+cur.id,e.target.open?'0':'1')}catch{}},true);
+const isBlog=c=>/블로그/.test(c.platform||'');
 const isPhoto=c=>/블로그|사진/.test(c.platform||'');
 function guideCard(c){
  const all=ideas.filter(x=>x.campaign_id===c.id),l=all.filter(x=>x.maker===gtab),shots=arr(c.shots),got=arr(c.got),sec='guide-'+gtab;
@@ -563,7 +564,7 @@ function guideCard(c){
   return `<div class="gd${x.picked?' on':''}${x.img&&x.body?'':' solo'}">${x.img?`<div>${pic(x.img,n>0?n+'번 컷 그림':'준비물 그림')}</div>`:''}<div>${x.body?`<p>${esc(x.body)}</p>`:''}${pickBadge(x)}${newOne(c,sec,x.content_at||x.created_at,x.owner&&x.owner===uid)}${n<0?link(x,n):''}</div>
   <details class="gdm" id="gd_${x.id}"><summary class="hint">이 그림 확인·고치기${mark}</summary><div class="cmt"><button data-iadopt="${x.id}">${x.picked?'채택 취소':'채택'}</button>${canDel(x)?`<button class="del" data-idel="${x.id}">삭제</button>`:''}${x.by_ai||!flow&&!x.owner?AI.replace('class="ai"','class="ai" style="margin-left:0"'):x.by_name?`<small style="margin-left:0">${esc(x.by_name)} 올림</small>`:''}<small>${when(x.content_at||x.created_at)}</small></div>${n<0||!linked(c)?'':`<label class="hint" style="display:block">연결된 컷 ${link(x,n)}</label>`}${review('guide',x.id,guideBody(x))}</details></div>`};
  const lost=of(-1);
- const talking=c.status==='wait'&&!c.shots_ok,guide=`<p class="hint" style="margin:0 0 10px">그림처럼 찍고 체크하세요 · ${isPhoto(c)?'사진 · 세로 3:4(넓은 컷은 가로 4:3) · 휴대폰 카메라 비율 「4:3」':`영상 · 세로 9:16 · 컷마다 ${GUIDES[c.id]?'7~10':'5~10'}초`} · 필터 없이</p>
+ const talking=c.status==='wait'&&!c.shots_ok,guide=`<p class="hint" style="margin:0 0 10px">그림처럼 찍고 체크하세요 · ${isPhoto(c)?(isBlog(c)?'썸네일 1:1 · 본문 ':'')+'사진 · 세로 3:4(넓은 컷은 가로 4:3) · 휴대폰 카메라 비율 「4:3」':`영상 · 세로 9:16 · 컷마다 ${GUIDES[c.id]?'7~10':'5~10'}초`} · 필터 없이</p>
  <div class="who-tabs">${Object.keys(MK).map(m=>`<button data-gtab="${m}" aria-selected="${gtab===m}">${MK[m]} 그림<small>${all.filter(x=>x.maker===m).length}개${newTag(fresh(c,'guide-'+m))}</small></button>`).join('')}</div><div data-sec="${sec}">
  ${l.some(x=>x.img)?'<span class="ref">그림은 구도 참고용 · 실제 제품과 다름</span>':''}
  ${of(0).length?`<div class="shotcut"><b class="prep">준비물 · 전체</b>${of(0).map(x=>one(x,0)).join('')}</div>`:''}
