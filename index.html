@@ -444,7 +444,7 @@ function campCard(c){
  const ring=end?'<b>완료</b>':hold?'<b>보류</b>':draft(c)?'<b>준비</b>':`<b>${stepText(c,i,true)}</b>`;
  return `<button class="camp" data-id="${esc(c.id)}"><span class="ring" style="--p:${end?100:hold||draft(c)?0:Math.round((stepsOf(c).findIndex(x=>x[0]===i)+1)/stepsOf(c).length*100)}">${ring}</span><span>
   <div class="tags">${due}${shipTag(c)}${c.platform?`<span class="tag">${esc(c.platform)}</span>`:''}${newTag(n,true)}</div>
-  <div class="t">${esc(c.name)||'이름 없음'}</div>${end?(c.posted_maker?`<div class="d">${MK[c.posted_maker]||''} 버전</div>`:''):hold?'':`<div class="d">다음 할 일 · ${esc(todo(c).map(say).join(' / '))}</div>`}${listExtra(c)?`<div class="d">${esc(listExtra(c))}</div>`:''}${warns(c).map(x=>`<div class="warns">! ${esc(x)}</div>`).join('')}</span></button>`;
+  <div class="t">${esc(c.name)||'이름 없음'}</div>${end?(c.posted_maker?`<div class="d">${MK[c.posted_maker]||''} 버전</div>`:''):hold?'':`<div class="d">다음 할 일 · ${esc(say(todo(c)[0]||''))}</div>`}${listExtra(c)?`<div class="d">${esc(listExtra(c))}</div>`:''}${warns(c).map(x=>`<div class="warns">! ${esc(x)}</div>`).join('')}</span></button>`;
 }
 function home(){
  cur=null;visit={};eye.disconnect();
