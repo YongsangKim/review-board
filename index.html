@@ -744,7 +744,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.gopick){view=2;cmp=lanes(cur).length>1;if(picked(cur))maker=picked(cur).m;else if(lanes(cur).length)maker=lanes(cur)[0];keep(draw);return goTo('.steps')}
  if(b.dataset.ok&&b.dataset.ok.startsWith('rv_'))return addReview(b.dataset.ok,'ok',b);
  if(b.dataset.fix)return addReview(b.dataset.fix,'fix',b);
- if(b.id==='okBtn'){b.disabled=true;await save({shots_ok:ymd()},'촬영 목록을 확정했어요 · 이제 가이드를 보고 찍으면 돼요');return keep(draw)}
+ if(b.id==='okBtn'){b.disabled=true;await save({shots_ok:ymd()},'촬영 목록을 확정했어요');return keep(draw)}
  if(b.id==='okOffBtn'){b.disabled=true;await save({shots_ok:null},'확정을 풀었어요');return keep(draw)}
  if(b.id==='dayBtn'){b.disabled=true;await save(Object.fromEntries(['day_shoot','day_ready','day_post'].map(k=>[k,$(k).value||null])),'일정을 저장했어요');return draw()}
  if(b.dataset.gtab){gtab=b.dataset.gtab;return keep(draw)}
