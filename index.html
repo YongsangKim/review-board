@@ -729,15 +729,19 @@ function csText(x){
 function studioCard(c){
  if(!studio||c.status==='new')return '';
  const l=drafts.filter(x=>x.campaign_id===c.id&&x.status!=='archived'),ban=noAi(c);
- return `<div class="card" id="studio"><h3>Content Studio 초안 ${l.length||''}</h3>
- ${ban?'<p class="hint">이 캠페인은 AI로 쓴 후기가 금지라 초안을 만들 수 없어요.</p>':`<a class="btn sec" id="csNew" href="${STUDIO}?campaign=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Content Studio로 초안 만들기</a><p class="hint">제품명·키워드·조건·금지 표현이 채워진 채로 열려요.</p>`}
- ${l.map(x=>{const t=csText(x),into=Object.keys(MK).filter(m=>work(c,m).content_id===x.id),stale=into.filter(m=>work(c,m).caption!==t);
+ // 제일 최근 초안과 클로드·뮤즈 칸으로 가져온 초안만 펼쳐 두고, 나머지는 「이전 초안」으로 접는다(지우지 않음).
+ const used=x=>Object.keys(MK).some(m=>work(c,m).content_id===x.id),now=l.filter((x,i)=>!i||used(x)),old=l.filter(x=>!now.includes(x));
+ const row=x=>{const t=csText(x),into=Object.keys(MK).filter(m=>work(c,m).content_id===x.id),stale=into.filter(m=>work(c,m).caption!==t);
   return `<details class="cmt fold" id="cs_${esc(x.id)}"><summary style="font-size:16px">${esc(x.title)} <span class="ai">${CS[x.status]||esc(x.status)}</span></summary>
   <small style="margin-left:0">${when(x.created_at)}</small>${x.status==='fix'&&x.review_memo?`<p><b>고쳐 주세요</b> · ${esc(x.review_memo)}</p>`:''}
   ${into.map(m=>stale.includes(m)?`<p class="sndwarn">! ${MK[m]} 칸에 가져온 글과 달라요. 바뀐 글을 쓰려면 다시 가져오세요</p>`:`<p class="hint" style="font-weight:700">✓ ${MK[m]} 설명글로 가져옴</p>`).join('')}
   ${t?`${isCsBlog(x)?'<p class="hint" style="font-weight:700">블로그 글</p>':''}${isPhoto(c)?chkBox([postLen(c,t),...lintRows(c,t)]):lint(c,t)}<pre class="copy" style="margin-top:10px">${esc(t)}</pre>${ban?'':Object.keys(MK).filter(m=>!into.includes(m)||stale.includes(m)).map(m=>`<button class="btn line" data-csin="${esc(x.id)}" data-lane="${m}">${MK[m]} ${isPhoto(c)?'글로':'설명글로'} ${into.includes(m)?'다시 ':''}가져오기</button>`).join('')}`:'<p class="hint">설명글도 블로그 글도 없는 초안이에요.</p>'}
   ${into.map(m=>`<button class="btn" data-csgo="${m}">${MK[m]} 설명글 확인하러 가기</button>`).join('')}
-  <a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a></details>`}).join('')||(ban?'':'<p class="hint">아직 만든 초안이 없어요.</p>')}</div>`;
+  <a class="btn line" href="${STUDIO}?content=${encodeURIComponent(x.id)}" target="_blank" rel="noopener">Studio에서 고치기</a></details>`};
+ return `<div class="card" id="studio"><h3>Content Studio 초안</h3>
+ ${ban?'<p class="hint">이 캠페인은 AI로 쓴 후기가 금지라 초안을 만들 수 없어요.</p>':`<a class="btn sec" id="csNew" href="${STUDIO}?campaign=${encodeURIComponent(c.id)}" target="_blank" rel="noopener">Content Studio로 초안 만들기</a><p class="hint">제품명·키워드·조건·금지 표현이 채워진 채로 열려요.</p>`}
+ ${now.map(row).join('')||(ban?'':'<p class="hint">아직 만든 초안이 없어요.</p>')}
+ ${old.length?`<details class="fold" id="csOld" style="margin-top:12px"><summary style="font-size:15px">이전 초안 ${old.length}개</summary>${old.map(row).join('')}</details>`:''}</div>`;
 }
 async function loadStudio(){
  const {data,error}=await sb.from('cs_contents').select('id,title,status,campaign_id,sns_posts,blog_draft,review_memo,created_at').order('created_at',{ascending:false});
