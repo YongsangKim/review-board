@@ -719,9 +719,9 @@ function check(c){
  <button class="btn line" id="fixBtn">수정 요청 보내기</button></div>`:`<div class="card done-box"><b>${{fix:'고친 콘티 만드는 중',make:'영상 만드는 중',done:'생성 완료'}[w.status]}</b>${w.status!=='done'?'<p class="hint">다 되면 화면이 바뀌어요. 새로고침해 보세요.</p>':''}</div>`}`;
 }
 const captionCard=(c,m)=>`<div class="card"><h3>${MK[m]} 설명글${AI}</h3>${sameChecks(c,m)}${capBody(c,m)}</div>`;
-// 제목·사진 자리 표시([제목] [사진: …])와 해시태그 줄은 빼고 센다.
+// 제목·사진 자리 표시([제목] [사진: …])와 해시태그 낱말은 빼고 센다. 「#협찬 본문…」처럼 한 줄이면 본문은 센다.
 function postLen(c,t){
- const b=String(t).split('\n').filter(l=>!/^\s*\[\W*(제목|사진|움짤)/.test(l)&&!/^\s*#/.test(l)).join('\n').trim(),all=b.length,no=b.replace(/\s/g,'').length,min=+(/글\s*([\d,]+)\s*자/.exec(c.length_text||'')||[])[1]?.replace(/,/g,'')||0,n=x=>x.toLocaleString();
+ const b=String(t).split('\n').filter(l=>!/^\s*\[\W*(제목|사진|움짤)/.test(l)&&!/^\s*#+\s/.test(l)).join('\n').replace(/(^|\s)(?:#[\p{L}\p{N}_]+)+/gu,'$1').replace(/[ \t]{2,}/g,' ').trim(),all=b.length,no=b.replace(/\s/g,'').length,min=+(/글\s*([\d,]+)\s*자/.exec(c.length_text||'')||[])[1]?.replace(/,/g,'')||0,n=x=>x.toLocaleString();
  return [min?(no>=min?1:all>=min?null:0):null,`글자 수 ${n(all)}자 · 공백 빼면 ${n(no)}자${min?` (조건 ${n(min)}자 이상)`:''}`];
 }
 function postCard(c,m){
