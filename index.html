@@ -432,11 +432,14 @@ async function save(patch,msg){
  if(msg)toast(msg);return true;
 }
 // 그 사이 다른 곳에서 바뀐 조건을 덮지 않게 rules 를 다시 읽고, 바꿀 칸만 더한다.
-async function saveRules(c,patch,msg,more){
+async function readRules(c){
  const {data,error}=await sb.from('rv_campaigns').select('rules').eq('id',c.id).single();
- if(error){toast('저장 못 했어요 · '+error.message);return false}
- if(cur!==c)return false;
- const old=data.rules||{};
+ if(error){toast('저장 못 했어요 · '+error.message);return null}
+ return data.rules||{};
+}
+async function saveRules(c,patch,msg,more){
+ const old=await readRules(c);
+ if(!old||cur!==c)return false;
  return save({rules:{...old,...patch(old)},...more},msg);
 }
 function campCard(c){
@@ -777,6 +780,9 @@ async function fetchCampaignPage(url){
  if(!res.ok)throw new Error(j.error||'페이지 불러오기 실패 ('+res.status+')');
  return j;
 }
+// 스타일씨처럼 조건 없이 제목만 읽히는 페이지가 있다. 이보다 짧으면 원문으로 쓰지 않는다.
+const pageText=f=>{const t=String(f?.text??'').trim();return t.length<200?'':t};
+const peek=t=>`${t.length.toLocaleString()}자 「${t.slice(0,50).replace(/\s+/g,' ')}${t.length>50?'…':''}」`;
 const CS={draft:'초안',review:'검토중',fix:'고쳐 주세요',approved:'확인됨',published:'발행됨',archived:'보관'};
 const noAi=c=>/AI\s*(생성|작성)[^·\n]*(금지|불가|X)/i.test(c.warn||'');
 // 인스타 설명글이 없으면 블로그 초안(blog_draft.body_markdown)을 쓴다. 블로그에 붙였을 때 남는 마크다운 기호는 바꾼다.
@@ -950,21 +956,32 @@ document.addEventListener('click',async e=>{
   const t=$('voText').value.trim(),h=voiceOf(cur)||cur;
   if(!t)return toast('설명서 내용을 넣어 주세요');
   b.disabled=true;
-  const {data,error}=await sb.from('rv_campaigns').update({rules:{...(h.rules||{}),voice:t}}).eq('id',h.id).select().single();
+  const now=await readRules(h);if(!now){b.disabled=false;return}
+  const {data,error}=await sb.from('rv_campaigns').update({rules:{...now,voice:t}}).eq('id',h.id).select().single();
   b.disabled=false;if(error)return toast('저장 못 했어요 · '+error.message);
   Object.assign(h,data);if(h.id===cur.id)Object.assign(cur,data);$('voText').value=$('voText').defaultValue;$('voEdit').open=false;toast('말투 설명서를 저장했어요');return keep(draw);
  }
- if(b.id==='srcBtn'){b.disabled=true;await save({rules:{...(cur.rules||{}),source:$('src_'+cur.id).value.trim()}},'원문을 저장했어요');b.disabled=false;return}
+ if(b.id==='srcBtn'){
+  const c=cur,e=$('src_'+c.id),t=e.value.trim(),seen=e.defaultValue.trim();b.disabled=true;
+  const now=await readRules(c),old=String(now?.source??'').trim();
+  const ask=!now||old===t?'':old&&!t?'저장된 원문을 지울까요? 되돌릴 수 없어요.\n· 지금 원문 '+peek(old):old!==seen?'그 사이 다른 곳에서 원문이 바뀌었어요. 그래도 이 글로 바꿀까요?\n· 저장된 원문 '+peek(old)+'\n· 이 글 '+peek(t):'';
+  if(now&&(!ask||await askDelete(ask,t?'이 글로 바꾸기':'지우기'))&&await saveRules(c,()=>({source:t}),'원문을 저장했어요'))e.defaultValue=e.value;
+  b.disabled=false;return;
+ }
  if(b.id==='fetchSrcBtn'){
-  if(!cur||!web(cur.url))return toast('캠페인 주소가 없어요');
+  const c=cur;
+  if(!c||!web(c.url))return toast('캠페인 주소가 없어요');
   const prev=b.textContent;b.disabled=true;b.textContent='불러오는 중…';
   try{
-   const f=await fetchCampaignPage(web(cur.url));
-   if(!f.text)throw new Error('페이지 본문을 읽지 못했어요');
-   const patch={rules:{...(cur.rules||{}),source:f.text}};
-   if((!cur.name||cur.name==='새 캠페인')&&f.title)patch.name=f.title.slice(0,80);
-   await save(patch,'원문을 자동으로 가져와 저장했어요');
-   keep(draw);
+   const f=await fetchCampaignPage(web(c.url)),t=pageText(f);
+   if(!t)throw new Error('페이지에 조건이 거의 없어요. 직접 복사해 붙여 넣어 주세요');
+   const now=await readRules(c);if(!now)throw new Error('저장된 원문을 확인하지 못했어요');
+   // 칸에 적고 아직 저장하지 않은 글도 지금 원문으로 본다.
+   const e=$('src_'+c.id),typed=e&&e.value!==e.defaultValue?e.value.trim():'',old=typed||String(now.source??'').trim();
+   if(cur===c&&(!old||old===t||await askDelete(`이미 원문이 있어요. 새로 가져온 글로 바꿀까요? 되돌릴 수 없어요.\n· 지금 원문 ${peek(old)}\n· 가져온 글 ${peek(t)}`,'새 글로 바꾸기'))){
+    const name=(!c.name||c.name==='새 캠페인')&&f.title?{name:f.title.slice(0,80)}:{};
+    if(await saveRules(c,()=>({source:t}),'원문을 자동으로 가져와 저장했어요',name)){if(e)e.value=e.defaultValue;keep(draw)}
+   }
   }catch(err){toast('가져오지 못했어요 · '+err.message)}
   b.disabled=false;b.textContent=prev;return;
  }
@@ -1030,7 +1047,7 @@ document.addEventListener('submit',async e=>{
  try{fetched=await fetchCampaignPage(url)}catch{}
  const d=new Date(),id='new-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+Math.random().toString(36).slice(2,6);
  const row={id,url,name:name||(fetched?.title?fetched.title.slice(0,80):'새 캠페인'),status:'new',...($('addDue').value?{due:$('addDue').value}:{})};
- row.rules={ship:{s:'wait',at:ymd()},...(fetched?.text?{source:fetched.text}:{})};
+ row.rules={ship:{s:'wait',at:ymd()},...(pageText(fetched)?{source:pageText(fetched)}:{})};
  const {error}=await sb.from('rv_campaigns').insert(row);
  $('addBtn').disabled=false;$('addBtn').textContent=prevAdd;
  if(error)return toast('만들지 못했어요 · '+error.message);
