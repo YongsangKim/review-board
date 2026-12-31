@@ -168,7 +168,7 @@ const isPhoto=c=>/블로그|사진/.test(c.platform||'');
 const stepsOf=c=>[[-2,'선정'],[-1,'기획'],[0,'촬영'],[1,isPhoto(c)?'글':'영상'],[3,'올리기']];
 const stepText=(c,s,br)=>{const l=stepsOf(c),i=Math.max(0,l.findIndex(x=>x[0]===s));return br?`${l[i][1]}<small>${i+1}/${l.length}</small>`:`${i+1}/${l.length} ${l[i][1]}`};
 // 담당제: 글과 영상은 한 명이 맡는다(기본 클로드). 카드에서 바꾸면 rules.lead 에 남고, 끝난 카드는 게시한 쪽을 보여 준다.
-const lead=c=>c.status==='end'&&MK[c.posted_maker]?c.posted_maker:MK[c.rules?.lead]?c.rules.lead:picked(c)?.m||'claude';
+const lead=c=>c.status==='end'&&MK[c.posted_maker]?c.posted_maker:MK[c.rules?.lead]?c.rules.lead:(isPhoto(c)?textPick(c):picked(c)?.m)||'claude';
 const other=m=>m==='claude'?'muse':'claude';
 const job=c=>isPhoto(c)?'글':'영상';
 const MK={claude:'클로드',muse:'뮤즈'};
@@ -392,12 +392,14 @@ async function load(){
  }
  keep(cur?draw:home);
 }
+// 적는 동안 화면이 새로 그려져도, 적기 시작할 때 보던 글을 기억한다.
+const seenText=e=>e.dataset.seen??e.defaultValue;
 function keep(fn){
- const typed=[...document.querySelectorAll('#view textarea,#view input[type=url],#view input[type=text],#view input[type=date]')].filter(e=>e.id&&e.value!==e.defaultValue).map(e=>[e.id,e.value]);
+ const typed=[...document.querySelectorAll('#view textarea,#view input[type=url],#view input[type=text],#view input[type=date]')].filter(e=>e.id&&e.value!==e.defaultValue).map(e=>[e.id,e.value,seenText(e)]);
  const files=[...document.querySelectorAll('#view input[type=file]')].filter(e=>e.id&&e.files.length);
  const chosen=[...document.querySelectorAll('#view select')].filter(e=>e.id).map(e=>[e.id,e.value]);
  const folds=[...document.querySelectorAll('#view details[id]')].map(e=>[e.id,e.open]);
- fn();for(const [id,o] of folds){const e=$(id);if(e)e.open=o}for(const [id,v] of typed){const e=$(id);if(e)e.value=v}
+ fn();for(const [id,o] of folds){const e=$(id);if(e)e.open=o}for(const [id,v,seen] of typed){const e=$(id);if(e){e.value=v;if(e.defaultValue!==seen)e.dataset.seen=seen}}
  for(const [id,v] of chosen){const e=$(id);if(e&&v)e.value=v}
  for(const f of files){const e=$(f.id);if(e){e.replaceWith(f);fileName(f)}}
 }
@@ -436,6 +438,16 @@ async function readRules(c){
  const {data,error}=await sb.from('rv_campaigns').select('rules').eq('id',c.id).single();
  if(error){toast('저장 못 했어요 · '+error.message);return null}
  return data.rules||{};
+}
+// 느낀 점은 저장 직전에 다시 읽어, 그 사이 다른 곳에서 저장한 글을 묻지 않고 덮지 않는다. 그만두면 null.
+async function feelPatch(){
+ const c=cur,e=$('feel'),t=e.value,seen=seenText(e),nl=x=>String(x??'').replace(/\r\n?/g,'\n');
+ const {data,error}=await sb.from('rv_campaigns').select('feel').eq('id',c.id).single();
+ if(error){toast('저장 못 했어요 · '+error.message);return null}
+ const now=nl(data.feel);
+ if(t===nl(seen)||t===now)return {feel:data.feel??''}; // 고친 게 없으면 저장된 글을 그대로 둔다
+ if(now!==nl(seen)&&!await askDelete('그 사이 다른 곳에서 느낀 점을 저장했어요. 이 글로 바꿀까요? 되돌릴 수 없어요.\n· 저장된 글 '+peek(now)+'\n· 이 글 '+peek(t),'이 글로 바꾸기'))return null;
+ return cur===c?{feel:t}:null;
 }
 async function saveRules(c,patch,msg,more){
  const old=await readRules(c);
@@ -514,7 +526,10 @@ function videoBox(c,v,sound){
  <a class="btn line" href="${esc(v.url)}" target="_blank" rel="noopener">드라이브에서 보기</a>
  ${sound?soundWarn(work(c,v.m)):''}${on&&c.status!=='end'?'<p class="hint" style="font-weight:700">✓ 올릴 영상이에요</p>':''}${review('video',v.url,v.url)}`;
 }
-const picked=c=>isPhoto(c)?(m=>m&&work(c,m).caption?{m,name:'글',url:c.pick,text:1}:undefined)((/^text:(claude|muse)$/.exec(c.pick||'')||[])[1]):allVideos(c).find(v=>v.url===c.pick);
+const textPick=c=>(/^text:(claude|muse)$/.exec(c.pick||'')||[])[1];
+// 확정한 뒤에 글이 바뀌었거나 고칠 점이 남았으면 다시 확정해야 올릴 글로 본다. 끝난 카드는 그대로 둔다.
+const stalePick=c=>{const m=isPhoto(c)&&c.status!=='end'&&flow&&textPick(c),t=m&&work(c,m).caption;return !!t&&lastRev(c,'caption',m,t)?.state!=='ok'};
+const picked=c=>isPhoto(c)?(m=>m&&work(c,m).caption&&!stalePick(c)?{m,name:'글',url:c.pick,text:1}:undefined)(textPick(c)):allVideos(c).find(v=>v.url===c.pick);
 function daysLeft(s){if(!s)return null;const [y,m,d]=s.split('-').map(Number);return Math.round((new Date(y,m-1,d)-today())/864e5)}
 function warns(c){
  if(['hold','end'].includes(c.status))return [];
@@ -753,7 +768,7 @@ function done(c){
 function upload(c){
  const v=videos(c,lead(c)),end=c.status==='end',p=picked(c);
  const photo=isPhoto(c);
- if(photo&&!p&&!end)return `<div class="card done-box"><b>글을 먼저 확정해 주세요</b><button class="btn" data-v="1">글 보러 가기</button></div>`;
+ if(photo&&!p&&!end)return `<div class="card done-box"><b>${stalePick(c)?'확정한 뒤 글이 바뀌었거나 고칠 점이 남았어요. 다시 확정해 주세요':'글을 먼저 확정해 주세요'}</b><button class="btn" data-v="1">글 보러 가기</button></div>`;
  if(!photo&&!v.length&&!end)return `<div class="card done-box"><b>아직 올릴 영상이 없어요</b></div>`;
  const ug=arr(c.up_got),left=unchecked(c),by=p?vname(p):MK[c.posted_maker]?MK[c.posted_maker]+' 버전':'';
  return (photo?(p?`<div class="card"><h3>올릴 글 · ${MK[p.m]}</h3>${chkBox([postLen(c,work(c,p.m).caption),...lintRows(c,work(c,p.m).caption)])}${capBody(c,p.m)}<button class="btn line" data-v="1">글 고치러 가기</button></div>${c.drive_shoot?`<div class="card"><h3>올릴 사진</h3><a class="btn line" href="${esc(c.drive_shoot)}" target="_blank" rel="noopener">드라이브 「촬영」 폴더 열기</a></div>`:''}`:''):`<div class="card"><h3>올릴 영상 · ${by?esc(by):'아직 확정 전이에요'}</h3>${p?videoBox(c,p,false)+soundWarn(work(c,p.m)):''}
@@ -945,8 +960,12 @@ document.addEventListener('click',async e=>{
  if(b.id==='upBtn'){
   const n=arr(cur.got).filter(Boolean).length,all=arr(cur.shots).length;
   if(n<all&&!await askDelete(`${all}컷 중 ${n}컷만 체크했어요. 그래도 올렸다고 알릴까요?`,'올렸어요'))return;
-  b.disabled=true;if(await save({status:'up',feel:$('feel').value,next_text:''},isPhoto(cur)?'알렸어요 · 이제 글을 준비해요':'알렸어요 · Claude 가 콘티를 만들어요')){view=1}draw()}
- if(b.id==='feelBtn'){b.disabled=true;await save({feel:$('feel').value},'느낀 점을 저장했어요');b.disabled=false;return}
+  b.disabled=true;const f=await feelPatch();if(!f){b.disabled=false;return}
+  if(await save({status:'up',...f,next_text:''},isPhoto(cur)?'알렸어요 · 이제 글을 준비해요':'알렸어요 · Claude 가 콘티를 만들어요')){view=1}draw()}
+ if(b.id==='feelBtn'){
+  b.disabled=true;const v=$('feel').value,f=await feelPatch(),e=$('feel');
+  if(f&&await save(f,'느낀 점을 저장했어요')&&e){if(e.value===v)e.value=f.feel;e.defaultValue=f.feel;delete e.dataset.seen}
+  b.disabled=false;return}
  if(b.id==='mkBtn'){b.disabled=true;await saveWork('claude',{status:'make',...okPatch()},'콘티를 확정하고 생성을 요청했어요');draw()}
  if(b.id==='muOk'){b.disabled=true;await saveWork('muse',okPatch(),'콘티를 확정했어요');return keep(draw)}
  if(b.id==='muOkOff'){b.disabled=true;await saveWork('muse',{conti_ok_at:null,conti_ok_by:''},'확정을 풀었어요');return keep(draw)}
@@ -962,10 +981,10 @@ document.addEventListener('click',async e=>{
   Object.assign(h,data);if(h.id===cur.id)Object.assign(cur,data);$('voText').value=$('voText').defaultValue;$('voEdit').open=false;toast('말투 설명서를 저장했어요');return keep(draw);
  }
  if(b.id==='srcBtn'){
-  const c=cur,e=$('src_'+c.id),t=e.value.trim(),seen=e.defaultValue.trim();b.disabled=true;
+  const c=cur,e=$('src_'+c.id),t=e.value.trim(),seen=seenText(e).trim();b.disabled=true;
   const now=await readRules(c),old=String(now?.source??'').trim();
   const ask=!now||old===t?'':old&&!t?'저장된 원문을 지울까요? 되돌릴 수 없어요.\n· 지금 원문 '+peek(old):old!==seen?'그 사이 다른 곳에서 원문이 바뀌었어요. 그래도 이 글로 바꿀까요?\n· 저장된 원문 '+peek(old)+'\n· 이 글 '+peek(t):'';
-  if(now&&(!ask||await askDelete(ask,t?'이 글로 바꾸기':'지우기'))&&await saveRules(c,()=>({source:t}),'원문을 저장했어요'))e.defaultValue=e.value;
+  if(now&&(!ask||await askDelete(ask,t?'이 글로 바꾸기':'지우기'))&&await saveRules(c,()=>({source:t}),'원문을 저장했어요')){e.defaultValue=e.value;delete e.dataset.seen}
   b.disabled=false;return;
  }
  if(b.id==='fetchSrcBtn'){
@@ -996,7 +1015,7 @@ document.addEventListener('click',async e=>{
  if(b.id==='resumeBtn'){b.disabled=true;if(await save({status:'wait',next_text:''},'다시 진행 중으로 옮겼어요'))draw();else b.disabled=false;return}
  if(b.id==='delBtn'){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='한 번 더 누르면 지워요';return}const {error}=await sb.from('rv_campaigns').delete().eq('id',cur.id);if(error)return toast('지우지 못했어요 · '+error.message);toast('지웠어요');cur=null;return load()}
  if(b.id==='endBtn'){
-  const p=picked(cur),m=p?.m||cur.posted_maker,url=goodUrl($('url').value),date=$('pdate').value;
+  const p=picked(cur),m=p?.m||(isPhoto(cur)&&cur.status!=='end'?'':cur.posted_maker),url=goodUrl($('url').value),date=$('pdate').value;
   if(isPhoto(cur)&&!m)return toast('「글」에서 글을 먼저 확정해 주세요');
   if(!m&&videos(cur,lead(cur)).length)return toast('「영상」 탭에서 영상을 먼저 확정해 주세요');
   if(!url){$('url').focus();return toast('올린 주소를 정확히 넣어 주세요')}
